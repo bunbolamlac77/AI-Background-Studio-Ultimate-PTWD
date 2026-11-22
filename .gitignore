@@ -17,3 +17,6 @@ jobs/
 
 # Probe S00-01: bản sao mã model do transformers chép
 tools/probe_out/_hf_cache/
+
+# Ảnh dẫn xuất từ ảnh người thật (S00-05) — không commit
+tools/s00_05_out*/
