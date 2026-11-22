@@ -1,0 +1,16 @@
+# Môi trường / công cụ
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+graphify-out/
+.DS_Store
+
+# Bí mật
+.env
+.env.*
+!.env.example
+
+# Dữ liệu người dùng / job (RULES.md mục 4)
+tests/golden/
+jobs/
