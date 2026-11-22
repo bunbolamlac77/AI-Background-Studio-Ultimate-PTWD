@@ -140,4 +140,4 @@ Ghi chú: không có D10, D11 trong kế hoạch đã duyệt hiện có; nếu 
 | O8 | Tiêu chí test mù chặt hơn D12? (ví dụ cận trên khoảng tin cậy 95% ≤ 65%, hoặc không khác ngẫu nhiên p > 0.05 như v2) | S05, S07 |
 | O9 | Cho phép `git init` trước khi viết mã (cần cho phiên bản code trong provenance và rollback) | S00-01 |
 | O10 | Duyệt chính sách nén mềm vùng sáng > 1.0 khi xuất (thay cho cắt cứng) | S05 |
-| O11 | Duyệt dependency mới có thể cần: gói runtime SAM 2.1/BiRefNet, CMM (lcms2 qua ctypes hoặc ColorSync Swift), `send2trash` (nếu không dùng Swift), nâng torch ≥ 2.6 nếu trọng số không phải safetensors | S00-01 |
+| O11 | Duyệt dependency mới có thể cần: gói runtime SAM 2.1/BiRefNet, CMM (lcms2 qua ctypes hoặc ColorSync Swift), `send2trash` (nếu không dùng Swift), nâng torch ≥ 2.6 nếu trọng số không phải safetensors. **Đã duyệt 2026-11-22:** `timm`, `kornia`, `einops`; torch 2.6.0 + torchvision 0.21.0; TIFF dùng Deflate thay LZW (không thêm `imagecodecs`). Còn mở: `send2trash`, gói khác nếu phát sinh | S00-01 |

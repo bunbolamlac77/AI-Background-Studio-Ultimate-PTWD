@@ -13,7 +13,7 @@ Thuật toán chi tiết: đặc tả v2 (mục 4–9), **trừ các điểm đ�
 | Lưu trữ | Hệ thống file + JSON | Không DB, không server (mục 6) |
 | Test/lint | `unittest` + `ruff` | Không thêm thư viện test |
 
-Phiên bản khoá kế thừa dự án cũ — **chưa xác minh trên macOS 26.7.1 / Python 3.12, kiểm ở S00-01**: `torch==2.5.1`, `torchvision==0.20.1`, `transformers==4.56.2`, `numpy==1.26.4`, `opencv-python-headless==4.11.0.86`, `scipy`, `scikit-image`, `tifffile`, `Pillow`, `pillow-heif`, `PySide6>=6.8`, `psutil>=6.0`. Bỏ: `diffusers`, `accelerate`, `rawpy`. Ghim patch Python cụ thể (ví dụ 3.12.8) trong `.python-version`.
+Phiên bản khoá (S00-01 đã kiểm trên macOS 26.7.1 / Python 3.12.11; ghim chính xác trong `pyproject.toml`). **Đổi 2026-11-22 (duyệt):** `torch==2.6.0`, `torchvision==0.21.0` (thay 2.5.1/0.20.1 để nạp được ViTMatte `.bin`, CVE-2025-32434); thêm `timm`, `kornia`, `einops` (runtime BiRefNet, Apache-2.0/Apache-2.0/MIT, O11). Còn lại: `transformers==4.56.2`, `numpy==1.26.4`, `opencv-python-headless==4.11.0.86`, `scipy`, `scikit-image`, `tifffile`, `Pillow`, `pillow-heif`, `PySide6>=6.8`, `psutil>=6.0`. Bỏ: `diffusers`, `accelerate`, `rawpy`. Ghim patch Python cụ thể (ví dụ 3.12.8) trong `.python-version`.
 
 **Rủi ro ma trận phiên bản (kiểm ở S00-01, không đoán):**
 - transformers ≥ 4.50 từ chối `torch.load` trọng số `.bin`/`.pth` khi torch < 2.6 (vá CVE-2025-32434). Kiểm từng model trong `LLMLocalAI` có `.safetensors` hay không; không có → đề xuất nâng torch ≥ 2.6 (cần duyệt), không tự chuyển đổi trọng số.
@@ -28,7 +28,7 @@ Phiên bản khoá kế thừa dự án cũ — **chưa xác minh trên macOS 26
 | PNG 16-bit | `cv2.imread(..., IMREAD_UNCHANGED)` | BGR → RGB; ICC/`cICP`/`sRGB`/`gAMA` đọc bằng bộ phân tích chunk riêng (stdlib `zlib`/`struct`) |
 | JPEG | `Pillow` (8-bit là đúng định dạng) | `ImageOps.exif_transpose` **không** dùng; xoay do P1 làm một lần |
 | HEIC | `pillow_heif` với `convert_hdr_to_8bit=False`, xuất thẳng numpy | libheif đã áp `irot/imir` → **bỏ qua** EXIF Orientation để tránh xoay hai lần (CTN: kiểm bằng ảnh mẫu 8 hướng) |
-| Ghi TIFF16 + ICC | `tifffile` (`extratags` 34675, LZW + predictor 2) | Layer có alpha: `extrasamples` = unassociated |
+| Ghi TIFF16 + ICC | `tifffile` (`extratags` 34675, **Deflate (`zlib`) + predictor 2** — không dùng LZW vì cần thêm `imagecodecs`; duyệt 2026-11-22) | Layer có alpha: `extrasamples` = unassociated |
 | Ghi JPEG | `Pillow` (`quality=95`, `subsampling=0`, `icc_profile`) | Dither tam giác làm trong numpy trước khi lượng tử hoá |
 | Chuyển đổi ICC 16-bit/float | **ColorSync/vImage qua Swift CLI `native/colorsync`** hoặc `liblcms2` qua `ctypes` (`TYPE_RGB_16`, `TYPE_RGB_FLT`) — chọn một ở S00-01 theo sai số ≤ 1 LSB | `PIL.ImageCms` chỉ dùng cho 8-bit; profile LUT của lab bắt buộc qua CMM thật |
 

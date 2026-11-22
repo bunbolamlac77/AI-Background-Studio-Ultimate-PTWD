@@ -1,12 +1,14 @@
 # MASTER_PLAN — Lộ trình điều phối (Claude Tech Lead)
 
+> **NGỪNG DÙNG từ 2026-11-22 (sau S00-01):** người dùng chuyển sang Claude code + kiểm trực tiếp, không qua Antigravity. File giữ làm lịch sử; trạng thái thật ở `PROGRESS.md`, `TASKS.md`.
+
 Nguồn chuẩn: `TASKS.md` (68 task), `PROGRESS.md` (trạng thái thật). File này chỉ ghi **thứ tự giao việc** và trạng thái vòng Tech Lead ↔ Coding Agent; không thay đổi phạm vi/acceptance của `TASKS.md`.
 Cập nhật: 2026-11-22.
 
 ## 1. Khảo sát hiện trạng
 - Chưa có mã nguồn; chỉ có 7 tài liệu + 2 đặc tả. Documentation Gate + E1–E6 đã duyệt.
 - Git repo đã khởi tạo, baseline tài liệu đã commit (O9 đóng, 2026-11-22).
-- Next authorized task: **S00-01** (đã giao Coding Agent).
+- S00-01 PASS 2026-11-22. Next authorized task: **chưa có** — chờ người dùng commit + quyết O11 / torch ≥ 2.6 / Deflate.
 
 ## 2. Vấn đề ưu tiên
 | # | Vấn đề | Ảnh hưởng | Người quyết |
@@ -21,7 +23,7 @@ Cập nhật: 2026-11-22.
 | Lượt | Task | Ai | Điều kiện mở | Trạng thái |
 |---|---|---|---|---|
 | 0 | O9: `git init`, `.gitignore`, commit baseline tài liệu | Claude (được yêu cầu) | — | DONE |
-| 1 | S00-01 môi trường + probe | Coding Agent | Lượt 0 xong + phép cài package | ĐÃ GIAO |
+| 1 | S00-01 môi trường + probe | Coding Agent | Lượt 0 xong + phép cài package | PASS 2026-11-22 |
 | 2 | S00-10 đọc LICENSE (task tài liệu) | Claude | O1 | CHỜ O1 |
 | 3 | S00-02 → S00-03, S00-04, S00-06, S00-08 | Coding Agent | S00-00 (O2) + S00-01 PASS | CHỜ |
 | 4 | S00-05 BiRefNet baseline | Coding Agent | S00-01 PASS | CHỜ |

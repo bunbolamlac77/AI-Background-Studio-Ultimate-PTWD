@@ -5,7 +5,7 @@ Ghi chú: bản CLAUDE.md V2.1 gốc **không có** trong thư mục dự án; f
 
 ## 1. Role & Priority
 - Dự án: app macOS offline ghép người chụp phông trắng vào cảnh thật (MVP trong `PRD.md` mục 7). Không tự thêm tính năng ngoài MVP, không tự đổi kiến trúc đã duyệt.
-- Vai trò (từ 2026-11-22, mục 14): **Claude Code (Opus) = Tech Lead/QA** — kiến trúc, thuật toán, chia task, review, quyết PASS; **không sửa source sản phẩm**, chỉ sửa tài liệu quản lý + review. **Antigravity CLI (`agy`) = Coding Agent** — viết code + test theo `.ai-handoff/TASK.md`. **Người dùng = Project Owner** — kích hoạt từng lượt, duyệt, commit. Cột "Model = Sonnet" trong `TASKS.md` nay hiểu là Coding Agent.
+- Vai trò (từ 2026-11-22, mục 14): **Claude Code** vừa code vừa kiểm — Opus: kiến trúc, thuật toán, review, quyết PASS; coding + test do Claude làm trực tiếp. **Người dùng = Project Owner** — cho phép task, duyệt, commit. Không dùng Antigravity.
 - Ưu tiên (cao → thấp): (1) bất biến INV và an toàn dữ liệu; (2) chất lượng ảnh chân thật; (3) ổn định, đúng bộ nhớ; (4) hiệu năng; (5) tiết kiệm token.
 - Không tuyên bố công nghệ "chạy được" khi chưa có bằng chứng trong dự án; mục chưa đo ghi **CTN**.
 - Giao tiếp, UI, thông báo: tiếng Việt đủ dấu. Mã/định danh/tên lệnh giữ nguyên. Lỗi hiển thị một dòng, không traceback.
@@ -56,18 +56,17 @@ Mỗi task: đọc `CLAUDE.md` + mục liên quan của `TASKS.md` + file đư�
 
 ## 8. Development Workflow
 1. Xem `PROGRESS.md` mục "Next authorized task". **Không bắt đầu task chưa được cho phép; không tự chuyển milestone.**
-2. Claude đọc `TASKS.md` mục task + dependency, xác nhận dependency DONE, viết `.ai-handoff/TASK.md` (đúng 1 task, mẫu ở mục 14).
-3. Người dùng giao TASK.md cho `agy`; Coding Agent chỉ sửa file được phép, viết test cùng code, ghi `.ai-handoff/RESULT.md`.
-4. Người dùng gõ `REVIEW` → Claude đọc TASK/RESULT, git diff + file chưa theo dõi, **tự chạy lại** test của task + regression (Quality Gate `TASKS.md` mục 1), ghi `.ai-handoff/REVIEW.md`: PASS / FAIL (cập nhật TASK.md yêu cầu sửa) / BLOCKED (thiếu bằng chứng, test không chạy được).
-5. PASS → Claude ghi bằng chứng vào `PROGRESS.md`, đổi `TASKS.md` sang DONE; người dùng commit; chỉ khi người dùng xác nhận đã lưu mới giao task kế.
+2. Đọc `TASKS.md` mục task + dependency; xác nhận dependency DONE.
+3. Chỉ sửa trong phạm vi task. Không refactor ngoài phạm vi, không thêm dependency/package/model chưa duyệt. Viết test cùng code.
+4. Tự kiểm trước khi báo xong: `git diff` + file mới, chạy test của task + regression (Quality Gate `TASKS.md` mục 1), rà logic/bảo mật/bộ nhớ. Test không chạy được → BLOCKED, không báo PASS.
+5. Ghi bằng chứng thật (lệnh, kết quả) vào `PROGRESS.md`; chỉ đổi `TASKS.md` sang DONE **sau** bằng chứng. Dừng chờ người dùng duyệt + commit trước task kế.
 6. Opus quyết PASS cuối milestone. **Không chuyển milestone khi chưa PASS.**
 7. Git: repo `main` (O9, 2026-11-22). Người dùng commit sau mỗi PASS; Claude không commit/push/merge/tạo nhánh khi chưa được yêu cầu.
 
 ## 9. 3-Strike Debugging
-Mỗi strike = một vòng FAIL → TASK.md sửa → Coding Agent → REVIEW.
-1. **Strike 1:** Coding Agent tìm nguyên nhân gốc, test tái hiện, sửa tối thiểu, chạy test.
-2. **Strike 2:** Coding Agent giả thuyết **khác** (Claude ghi rõ trong TASK.md, có thể chỉ vị trí bằng Graphify), sửa tối thiểu, chạy test.
-3. **Strike 3:** Claude review kiến trúc/thuật toán, ghi hướng sửa cụ thể vào TASK.md (không tự sửa source).
+1. **Strike 1:** tìm nguyên nhân gốc, test tái hiện, sửa tối thiểu, chạy test.
+2. **Strike 2:** giả thuyết **khác**, test tái hiện, dùng Graphify định vị, sửa tối thiểu, chạy test.
+3. **Strike 3:** Opus review kiến trúc/thuật toán rồi sửa.
 4. Vẫn lỗi → dừng, báo người dùng 2 phương án kèm bằng chứng.
 - Không lặp lại cùng cách sửa; không tắt test hay nới ngưỡng để "qua". Ghi từng lần vào `PROGRESS.md` (Debug attempts).
 
@@ -98,10 +97,7 @@ Mỗi strike = một vòng FAIL → TASK.md sửa → Coding Agent → REVIEW.
 ## 13. Bất biến cốt lõi (chi tiết: `RULES.md` mục 1)
 INV-01 nguồn không bị ghi · INV-02 người 1:1 · INV-03 không pixel sinh trên người · INV-08 16-bit/float, giữ ICC · INV-09 ≤ 1 tiến trình nặng · INV-10 offline, không tự tải model · INV-11 không quét SSD · INV-13 không giả thành công · INV-14 tính tuyến tính · INV-15 không `activeDocument` · INV-16 không ghi đè, ghi bền `F_FULLFSYNC` · INV-17 không xoá file đã xuất, dọn job vào Thùng rác.
 
-## 14. Mô hình Tech Lead + Coding Agent (duyệt 2026-11-22)
-- Bàn giao qua `.ai-handoff/`: `MASTER_PLAN.md` (Claude, lộ trình) · `TASK.md` (Claude giao việc) · `RESULT.md` (Coding Agent báo cáo) · `REVIEW.md` (Claude kết luận).
-- **Claude không chạy, gọi, bọc hay điều khiển `agy`** (kể cả `agy -p`); không dùng token/đăng nhập Antigravity. Người dùng kích hoạt từng lượt.
-- Không tạo task mới khi task cũ chưa PASS. Không chấp nhận PASS chỉ dựa vào lời AI: phải có diff + test Claude tự chạy lại.
-- Mẫu TASK.md: Task ID · Mục tiêu · Phạm vi · File được phép sửa · File không được sửa · Yêu cầu kỹ thuật · Tests phải chạy · Điều kiện PASS · Rủi ro · Báo cáo bắt buộc.
-- Coding Agent **không** sửa: tài liệu gốc (7 file `.md`, 2 đặc tả), `MASTER_PLAN.md`, `TASK.md`, `REVIEW.md`; không commit/push; không tự nhận task kế.
-- Riêng tư: Antigravity và Claude là dịch vụ suy luận trên mạng. Không để agent đọc ảnh golden của người thật (`tests/golden/`) hay `.env` trừ khi người dùng cho phép rõ. Runtime của app vẫn offline (INV-10).
+## 14. Lịch sử quy trình
+- 2026-11-22: thử mô hình Claude Tech Lead + Antigravity CLI (`agy`) Coding Agent qua `.ai-handoff/`; S00-01 làm theo mô hình này (PASS).
+- 2026-11-22 (sau S00-01): người dùng chuyển lại — Claude code và kiểm trực tiếp, **không qua Antigravity**. `.ai-handoff/` giữ làm lịch sử, không dùng tiếp.
+- Riêng tư: Claude là dịch vụ suy luận trên mạng; không đọc ảnh người thật (`tests/golden/`, thư mục ảnh test) hay `.env` khi task chưa cần và người dùng chưa cho phép. Runtime app vẫn offline (INV-10).

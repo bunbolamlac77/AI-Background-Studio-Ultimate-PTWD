@@ -1,0 +1,407 @@
+{
+  "task_id": "S00-01",
+  "import_mps": {
+    "status": "PASS",
+    "reason": "Import đủ ma trận gói, không có gói cấm, PyTorch MPS hoạt động",
+    "python_version": "3.12.11",
+    "python_executable": "/Users/phuthanh/APP_CaNhan/AI Background Studio Ultimate/.venv/bin/python",
+    "versions": {
+      "torch": "2.6.0",
+      "torchvision": "0.21.0",
+      "transformers": "4.56.2",
+      "numpy": "1.26.4",
+      "opencv-python-headless": "4.11.0.86",
+      "scipy": "1.17.1",
+      "scikit-image": "0.26.0",
+      "tifffile": "2026.3.3",
+      "Pillow": "13.0.0",
+      "pillow-heif": "1.8.1",
+      "PySide6": "6.12.0",
+      "psutil": "7.2.2",
+      "timm": "1.0.31",
+      "kornia": "0.9.2",
+      "einops": "0.8.2"
+    },
+    "expected_matrix": {
+      "torch": "==2.6.0",
+      "torchvision": "==0.21.0",
+      "transformers": "==4.56.2",
+      "numpy": "==1.26.4",
+      "opencv-python-headless": "==4.11.0.86",
+      "scipy": ">=0",
+      "scikit-image": ">=0",
+      "tifffile": ">=0",
+      "Pillow": ">=0",
+      "pillow-heif": ">=0",
+      "PySide6": ">=6.8",
+      "psutil": ">=6.0",
+      "timm": "==1.0.31",
+      "kornia": "==0.9.2",
+      "einops": "==0.8.2"
+    },
+    "import_errors": {},
+    "banned_found": {},
+    "mps": {
+      "built": true,
+      "available": true,
+      "smoke_ok": true,
+      "smoke_value": 40.0
+    }
+  },
+  "image_io": {
+    "status": "PASS",
+    "pillow_used_over_8bit": false,
+    "subtests": {
+      "png16": {
+        "status": "PASS",
+        "dtype": "uint16",
+        "max_value": 65535,
+        "exact_roundtrip": true,
+        "has_iccp": true,
+        "cicp": [
+          1,
+          13,
+          0,
+          1
+        ]
+      },
+      "tiff16_interleaved": {
+        "status": "PASS",
+        "dtype": "uint16",
+        "shape": [
+          64,
+          64,
+          3
+        ],
+        "max_value": 65535,
+        "exact_roundtrip": true,
+        "planarconfig": "1",
+        "icc_size": 536,
+        "orientation_tag": 1
+      },
+      "tiff16_planar": {
+        "status": "PASS",
+        "dtype": "uint16",
+        "shape": [
+          64,
+          64,
+          3
+        ],
+        "max_value": 65535,
+        "exact_roundtrip": true,
+        "planarconfig": "2",
+        "icc_size": 536,
+        "orientation_tag": 1
+      },
+      "heic10": {
+        "status": "PASS",
+        "dtype": "uint16",
+        "bit_depth": 10,
+        "max_value": 65472,
+        "nclx_present": true,
+        "nclx_summary": {
+          "color_primaries": 1,
+          "transfer_characteristics": 13,
+          "matrix_coefficients": 6,
+          "full_range_flag": 1
+        }
+      },
+      "heic_8_orientations": {
+        "status": "PASS",
+        "reason": "8/8 hướng khớp trực tiếp từ libheif (irot/imir đã áp; bỏ qua EXIF tránh xoay 2 lần)",
+        "orientations": {
+          "1": {
+            "matched": true,
+            "shape": [
+              32,
+              48,
+              3
+            ],
+            "expected_shape": [
+              32,
+              48,
+              3
+            ],
+            "exif_orientation": 1,
+            "has_irot_box": false,
+            "has_imir_box": false,
+            "mean_abs_diff": 0.083,
+            "max_abs_diff": 1
+          },
+          "2": {
+            "matched": true,
+            "shape": [
+              32,
+              48,
+              3
+            ],
+            "expected_shape": [
+              32,
+              48,
+              3
+            ],
+            "exif_orientation": 2,
+            "has_irot_box": false,
+            "has_imir_box": true,
+            "mean_abs_diff": 0.083,
+            "max_abs_diff": 1
+          },
+          "3": {
+            "matched": true,
+            "shape": [
+              32,
+              48,
+              3
+            ],
+            "expected_shape": [
+              32,
+              48,
+              3
+            ],
+            "exif_orientation": 3,
+            "has_irot_box": true,
+            "has_imir_box": false,
+            "mean_abs_diff": 0.083,
+            "max_abs_diff": 1
+          },
+          "4": {
+            "matched": true,
+            "shape": [
+              32,
+              48,
+              3
+            ],
+            "expected_shape": [
+              32,
+              48,
+              3
+            ],
+            "exif_orientation": 4,
+            "has_irot_box": false,
+            "has_imir_box": true,
+            "mean_abs_diff": 0.083,
+            "max_abs_diff": 1
+          },
+          "5": {
+            "matched": true,
+            "shape": [
+              48,
+              32,
+              3
+            ],
+            "expected_shape": [
+              48,
+              32,
+              3
+            ],
+            "exif_orientation": 5,
+            "has_irot_box": true,
+            "has_imir_box": true,
+            "mean_abs_diff": 0.083,
+            "max_abs_diff": 1
+          },
+          "6": {
+            "matched": true,
+            "shape": [
+              48,
+              32,
+              3
+            ],
+            "expected_shape": [
+              48,
+              32,
+              3
+            ],
+            "exif_orientation": 6,
+            "has_irot_box": true,
+            "has_imir_box": false,
+            "mean_abs_diff": 0.083,
+            "max_abs_diff": 1
+          },
+          "7": {
+            "matched": true,
+            "shape": [
+              48,
+              32,
+              3
+            ],
+            "expected_shape": [
+              48,
+              32,
+              3
+            ],
+            "exif_orientation": 7,
+            "has_irot_box": true,
+            "has_imir_box": true,
+            "mean_abs_diff": 0.083,
+            "max_abs_diff": 1
+          },
+          "8": {
+            "matched": true,
+            "shape": [
+              48,
+              32,
+              3
+            ],
+            "expected_shape": [
+              48,
+              32,
+              3
+            ],
+            "exif_orientation": 8,
+            "has_irot_box": true,
+            "has_imir_box": false,
+            "mean_abs_diff": 0.083,
+            "max_abs_diff": 1
+          }
+        }
+      }
+    }
+  },
+  "cmm": {
+    "status": "PASS",
+    "lcms2_path": "/opt/homebrew/lib/liblcms2.dylib",
+    "liblcms2": {
+      "matrix": {
+        "max_err_u16_lsb": 1.0,
+        "max_err_flt_lsb": 0.0035,
+        "within_1_lsb": true
+      },
+      "lut": {
+        "max_err_u16_lsb": 1.0,
+        "max_err_flt_lsb": 0.0051,
+        "within_1_lsb": true
+      },
+      "within_1_lsb_all": true
+    },
+    "colorsync": {
+      "available": true,
+      "matrix": {
+        "max_err_u16_lsb": 15.0,
+        "max_err_flt_lsb": 428.3223,
+        "within_1_lsb": false
+      },
+      "lut": {
+        "max_err_u16_lsb": 15.0,
+        "max_err_flt_lsb": 13.2707,
+        "within_1_lsb": false
+      }
+    },
+    "pil_imagecms_note": "PIL.ImageCms chỉ hỗ trợ 8-bit, không đạt yêu cầu 16-bit/float (INV-08).",
+    "recommendation": "Đề xuất dùng liblcms2 qua ctypes (TYPE_RGB_16 và TYPE_RGB_FLT): sai số ≤ 1 LSB 16-bit trên cả profile ma trận và profile LUT (với DToB1 float / A2B1), chính xác hơn ColorSync."
+  },
+  "models_and_offline": {
+    "skipped_models": [
+      "big-lama"
+    ],
+    "o11_missing_packages": [
+      "prettytable"
+    ],
+    "offline_check": {
+      "status": "PASS",
+      "env_vars": {
+        "HF_HUB_OFFLINE": "1",
+        "TRANSFORMERS_OFFLINE": "1",
+        "HF_DATASETS_OFFLINE": "1",
+        "HF_HOME": "/Users/phuthanh/APP_CaNhan/AI Background Studio Ultimate/tools/probe_out/_hf_cache",
+        "HF_HUB_CACHE": "/Users/phuthanh/APP_CaNhan/AI Background Studio Ultimate/tools/probe_out/_hf_cache/hub",
+        "HF_MODULES_CACHE": "/Users/phuthanh/APP_CaNhan/AI Background Studio Ultimate/tools/probe_out/_hf_cache/modules",
+        "PYTORCH_ENABLE_MPS_FALLBACK": "1"
+      },
+      "socket_blocker_verified": true,
+      "loaded_model_offline_ok": true
+    },
+    "models": {
+      "BiRefNet_HR-matting": {
+        "model": "BiRefNet_HR-matting",
+        "exists": true,
+        "path": "/Users/phuthanh/LLMLocalAI/matting/BiRefNet_HR-matting",
+        "weight_format": "safetensors",
+        "repo_format": "HF + trust_remote_code",
+        "architectures": [
+          "BiRefNet"
+        ],
+        "weight_hashes": {
+          "model.safetensors": {
+            "size_bytes": 444473596,
+            "sha256": "a5a4de698739ea5e0e8bbab28e1b293dde95092b87a442d566cbc585c53cef55"
+          }
+        },
+        "python_files_sha256": {
+          "BiRefNet_config.py": "e7b8c2a74f6cea6a59553d517f71d47f2c1d90e670a13416af17c25fe2f3dc52",
+          "birefnet.py": "2a45b4e0ece72d7c4212bca1a988e7d7e52bfe9f98ec59c58b8809c8a8b7a831",
+          "handler.py": "b0578adfb01ab1db250a30f4450ca8b9ac4f0a544105f4c13188bd82bd121059"
+        },
+        "status": "PASS",
+        "reason": "Nạp offline thành công lên mps với local_files_only=True và chốt socket",
+        "offline_socket_blocked": true,
+        "elapsed_seconds": 6.09,
+        "missing_packages": [
+          "prettytable"
+        ],
+        "baseline_phys_footprint_bytes": 44385072,
+        "after_load_phys_footprint_bytes": 2668119936,
+        "peak_phys_footprint_bytes": 2796734792,
+        "after_release_phys_footprint_bytes": 2668152704,
+        "mps_driver_allocated_bytes": 1686519808,
+        "upstream_banned_in_requirements": [
+          "accelerate"
+        ]
+      },
+      "sam2.1-hiera-base-plus": {
+        "model": "sam2.1-hiera-base-plus",
+        "exists": true,
+        "path": "/Users/phuthanh/LLMLocalAI/matting/sam2.1-hiera-base-plus",
+        "weight_format": "safetensors",
+        "repo_format": "HF (có kèm yaml gốc)",
+        "architectures": [
+          "Sam2VideoModel"
+        ],
+        "weight_hashes": {
+          "model.safetensors": {
+            "size_bytes": 323476296,
+            "sha256": "2012733a0de5d03efd1bba550a2847c4551be9ef2e0d497c83074df66189f780"
+          }
+        },
+        "python_files_sha256": {},
+        "status": "PASS",
+        "reason": "Nạp offline thành công lên mps với local_files_only=True và chốt socket",
+        "offline_socket_blocked": true,
+        "elapsed_seconds": 3.342,
+        "missing_packages": [],
+        "baseline_phys_footprint_bytes": 44532528,
+        "after_load_phys_footprint_bytes": 1613661456,
+        "peak_phys_footprint_bytes": 1613825536,
+        "after_release_phys_footprint_bytes": 1613677840,
+        "mps_driver_allocated_bytes": 1300643840
+      },
+      "vitmatte-base-composition-1k": {
+        "model": "vitmatte-base-composition-1k",
+        "exists": true,
+        "path": "/Users/phuthanh/LLMLocalAI/matting/vitmatte-base-composition-1k",
+        "weight_format": ".bin",
+        "repo_format": "HF chuẩn",
+        "architectures": [
+          "VitMatteForImageMatting"
+        ],
+        "weight_hashes": {
+          "pytorch_model.bin": {
+            "size_bytes": 386836309,
+            "sha256": "b2521bcc4b719fb24611c39605b6642162fd7502e69b3cc846506ca921757b41"
+          }
+        },
+        "python_files_sha256": {},
+        "status": "PASS",
+        "reason": "Nạp offline thành công lên mps với local_files_only=True và chốt socket",
+        "offline_socket_blocked": true,
+        "elapsed_seconds": 3.086,
+        "missing_packages": [],
+        "baseline_phys_footprint_bytes": 44794672,
+        "after_load_phys_footprint_bytes": 732267792,
+        "peak_phys_footprint_bytes": 732267792,
+        "after_release_phys_footprint_bytes": 732267792,
+        "mps_driver_allocated_bytes": 419840000
+      }
+    }
+  }
+}
