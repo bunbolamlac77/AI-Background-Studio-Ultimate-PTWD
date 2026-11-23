@@ -141,12 +141,24 @@ def floor_points(
     return rays(us, vs, f, w / 2, h / 2) * depth[vs.astype(int), us.astype(int)][:, None]
 
 
+def eval_scene(depth: np.ndarray, mask: np.ndarray, f: float) -> tuple[dict, np.ndarray, float]:
+    """Mặt sàn → `H_cs`, chúi, chân trời (không cần chiều cao người)."""
+    h = depth.shape[0]
+    n, d, inl = fit_plane_ransac(floor_points(depth, mask, f))
+    v_h = horizon_v(n, f, h / 2)
+    return {
+        "H_cs_m": round(d, 3), "plane_inlier_frac": round(inl, 3),
+        "pitch_deg": round(float(np.degrees(np.arcsin(np.clip(-n[2], -1, 1)))), 2),
+        "horizon_v": round(v_h, 1), "horizon_off_frac_h": round((v_h - h / 2) / h, 4),
+    }, n, d
+
+
 def eval_image(depth: np.ndarray, mask: np.ndarray, f: float, height_m: float) -> dict:
     h, w = depth.shape
     cx, cy = w / 2, h / 2
     head, foot = person_keypoints(mask)
-    n, d, inl = fit_plane_ransac(floor_points(depth, mask, f))
-    v_h = horizon_v(n, f, cy)
+    scene, n, d = eval_scene(depth, mask, f)
+    v_h = scene["horizon_v"]
     band = (mask >= 0.5) & (np.arange(h)[:, None] >= foot[1] - 30)
     z_foot = float(np.median(depth[band]))
     est = {
@@ -156,9 +168,7 @@ def eval_image(depth: np.ndarray, mask: np.ndarray, f: float, height_m: float) -
     }
     return {
         "head_uv": [round(x, 1) for x in head], "foot_uv": [round(x, 1) for x in foot],
-        "z_foot_m": round(z_foot, 3), "H_cs_m": round(d, 3), "plane_inlier_frac": round(inl, 3),
-        "pitch_deg": round(float(np.degrees(np.arcsin(np.clip(-n[2], -1, 1)))), 2),
-        "horizon_v": round(v_h, 1),
+        "z_foot_m": round(z_foot, 3), **scene,
         "height_m": {k: round(v, 3) for k, v in est.items()},
         "rel_err": {k: round(v / height_m - 1, 4) for k, v in est.items()},
     }
@@ -177,7 +187,11 @@ def read_f35(path: Path) -> float:
         return float(im.getexif().get_ifd(0x8769).get(41989) or 0)
 
 
-def run_eval(model_name: str, img_dir: Path, mask_root: Path, height_m: float, cap_gb: float) -> dict:
+def run_eval(
+    model_name: str, img_dir: Path, mask_root: Path, height_m: float | None, cap_gb: float,
+    only: list[str] | None = None,
+) -> dict:
+    """height_m None → chỉ đo cảnh (`H_cs`, chúi, chân trời)."""
     if photoshop_running():
         raise SystemExit("⛔ Photoshop đang mở — đóng Photoshop trước khi chạy model (INV-09)")
     probe_env.configure_offline_env()
@@ -194,19 +208,23 @@ def run_eval(model_name: str, img_dir: Path, mask_root: Path, height_m: float, c
                 min(cap_gb * 2**30 / int(torch.mps.recommended_max_memory()), 1.0))
         model = s2_depth.build_model(model_name).to(device)
         for path in sorted(img_dir.glob("*.jpg")):
+            if only and path.name not in only:
+                continue
             sha0 = probe_env.compute_sha256(path)
             bgr = cv2.imread(str(path), cv2.IMREAD_COLOR)
             rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
             depth = s2_depth.predict_depth(model, rgb, device)
             mask = tifffile.imread(mask_root / path.stem / "mask_birefnet.tif").astype(np.float32) / 65535
             f = focal_px_from_35mm(read_f35(path), rgb.shape[1], rgb.shape[0])
-            e = eval_image(depth, mask, f, height_m)
+            e = eval_image(depth, mask, f, height_m) if height_m else eval_scene(depth, mask, f)[0]
             e["f_px"] = round(f, 1)
             e["source_unchanged"] = probe_env.compute_sha256(path) == sha0
             rep["images"][path.name] = e
         rep["peak_phys_footprint_bytes"] = probe_env.get_phys_footprint_bytes()[
             "lifetime_max_phys_footprint_bytes"]
     ims = list(rep["images"].values())
+    if not height_m:
+        return rep
     rep["summary"] = {k: summarize([e["rel_err"][k] for e in ims]) for k in ims[0]["rel_err"]}
     ratios = [height_m / e["height_m"]["ray_plane"] for e in ims]
     rep["g2_scale_needed_median"] = round(float(np.median(ratios)), 4)
@@ -270,12 +288,13 @@ def main() -> None:
     ap.add_argument("--eval", type=Path, help="Thư mục ảnh JPEG có người")
     ap.add_argument("--mask-root", type=Path, help="Thư mục mask S00-05 (<stem>/mask_birefnet.tif)")
     ap.add_argument("--height-m", type=float, help="Chiều cao thật (m)")
+    ap.add_argument("--only", nargs="+", help="Chỉ các tên tệp này")
     ap.add_argument("--out", type=Path)
     args = ap.parse_args()
     if args.eval:
-        if not (args.mask_root and args.height_m):
-            raise SystemExit("⛔ --eval cần --mask-root và --height-m")
-        rep = run_eval(args.model, args.eval, args.mask_root, args.height_m, args.cap_gb)
+        if not args.mask_root:
+            raise SystemExit("⛔ --eval cần --mask-root")
+        rep = run_eval(args.model, args.eval, args.mask_root, args.height_m, args.cap_gb, args.only)
     else:
         rep = run(args.model, args.image, args.cap_gb)
     text = json.dumps(rep, ensure_ascii=False, indent=1)
