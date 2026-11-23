@@ -32,4 +32,4 @@ package = false
 [tool.ruff]
 target-version = "py312"
 line-length = 100
-extend-exclude = ["tools/probe_out"]
+extend-exclude = ["tools/probe_out", "scene/_vendor"]
