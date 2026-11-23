@@ -5,7 +5,7 @@
 <key>CFBundleName</key><string>ABSLauncher</string>
 <key>CFBundleExecutable</key><string>ABSLauncher</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>0.1</string>
+<key>CFBundleVersion</key><string>0.2</string>
 <key>LSUIElement</key><true/>
 <key>NSAppleEventsUsageDescription</key><string>AI Background Studio cần điều khiển Photoshop để tạo mặt nạ.</string>
 </dict></plist>
