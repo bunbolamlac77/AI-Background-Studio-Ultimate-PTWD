@@ -154,7 +154,7 @@ Quy ước: ảnh tuyến tính = float32 linear Rec.2020, HxWx3; α = float32 H
 
 **Hợp đồng Photoshop:**
 - Vào = bản chuẩn hoá TIFF16 + `params.json` UTF-8 chứa `nonce` ngẫu nhiên của lần chạy; ra = tệp đích + `status.json` `{nonce, ok, code, message}`. App xoá `status.json` cũ trước khi chạy, chỉ tin `status.json` có đúng `nonce`, không tin mã thoát osascript.
-- JSX là ES3: **không có `JSON`** → dùng `lib/json2.js` (`JSON.parse`, không `eval`); đọc file với `encoding = "UTF-8"`; ghi `status.json` qua file tạm rồi `File.rename`.
+- JSX là ES3: **không có `JSON`** → dùng `lib/json_es3.jsx` tự viết (parse đệ quy, không `eval`; `json2.js` gốc dùng `eval` sau kiểm regex nên không dùng); đọc file với `encoding = "UTF-8"`; ghi `status.json` qua file tạm rồi `File.rename`.
 - Gọi: `osascript <runner.applescript> <đường dẫn JSX> <đường dẫn params.json>`; AppleScript nhận qua `on run argv` và bọc `with timeout of N seconds` (mặc định AppleEvent chỉ 120 giây, ngắn hơn timeout P4).
 - Tiền kiểm trước mỗi bước: Photoshop có đang bận/có hộp thoại modal không (gọi nhẹ với timeout ngắn); bận → ⚠ "Photoshop đang bận, hãy đóng hộp thoại" và chờ, không xếp hàng mù.
 - Select Subject phải chạy chế độ **Device** (thiết bị), không Cloud: script đọc tuỳ chọn xử lý; nếu là Cloud và không ép được về Device → ⛔ "Photoshop đang đặt xử lý trên đám mây — đổi sang Thiết bị" (INV-10). Cách đọc/ép tuỳ chọn qua script là **CTN** (S00-02).

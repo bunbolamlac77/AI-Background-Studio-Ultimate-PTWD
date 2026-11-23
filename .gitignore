@@ -20,3 +20,5 @@ tools/probe_out/_hf_cache/
 
 # Ảnh dẫn xuất từ ảnh người thật (S00-05) — không commit
 tools/s00_05_out*/
+tools/s00_02_out/
+tools/s00_02_tmp/

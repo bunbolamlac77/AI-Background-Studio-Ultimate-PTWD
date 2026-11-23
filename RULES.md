@@ -44,7 +44,7 @@ Quy tắc cốt lõi nằm ở `CLAUDE.md`; file này là bản chi tiết. Xung
 7. Quyền Automation: `NSAppleEventsUsageDescription`; launcher Swift biên dịch; lỗi -1743 → hướng dẫn cài đặt (**CTN**).
 8. Không worker model nào chạy khi script Photoshop chạy (INV-09).
 9. Thiếu Photoshop/script lỗi → ⛔ kèm lý do; bộ layer TIFF vẫn được giữ.
-10. JSX là ES3: không có `JSON` → dùng `lib/json2.js`, cấm `eval`; đọc/ghi file với `encoding = "UTF-8"`.
+10. JSX là ES3: không có `JSON` → dùng `lib/json_es3.jsx` tự viết (không `eval`), cấm `eval`; đọc/ghi file với `encoding = "UTF-8"`.
 11. Select Subject chạy chế độ Device; không xác nhận được → ⛔ (INV-10).
 12. Không dùng clipboard; không đụng document/lịch sử của người dùng; Photoshop bận hoặc có hộp thoại modal → ⚠ và chờ, không xếp hàng mù.
 13. Photoshop 16-bit = 15 bit + 1: so khớp giá trị với sai số ≤ 1/32768.
