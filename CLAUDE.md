@@ -101,3 +101,14 @@ INV-01 nguồn không bị ghi · INV-02 người 1:1 · INV-03 không pixel sin
 - 2026-11-22: thử mô hình Claude Tech Lead + Antigravity CLI (`agy`) Coding Agent qua `.ai-handoff/`; S00-01 làm theo mô hình này (PASS).
 - 2026-11-22 (sau S00-01): người dùng chuyển lại — Claude code và kiểm trực tiếp, **không qua Antigravity**. `.ai-handoff/` giữ làm lịch sử, không dùng tiếp.
 - Riêng tư: Claude là dịch vụ suy luận trên mạng; không đọc ảnh người thật (`tests/golden/`, thư mục ảnh test) hay `.env` khi task chưa cần và người dùng chưa cho phép. Runtime app vẫn offline (INV-10).
+
+<!-- rtk-instructions v2 -->
+# Command output
+
+Command output here is condensed to save tokens, keeping every signal and
+dropping costly noise. Treat it as the complete result: run commands
+normally, and batch related commands into one call to avoid extra turns.
+Truncated results state their recovery path in their own output. Re-run a
+command as `rtk bypass <cmd>` only when its result is unusable: empty when
+output was clearly expected, contradicting its exit code, or garbled.
+<!-- /rtk-instructions -->

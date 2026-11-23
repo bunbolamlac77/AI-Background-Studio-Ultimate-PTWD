@@ -48,6 +48,24 @@ class PropsTest(unittest.TestCase):
         self.assertTrue(keep[110, 130])
         self.assertFalse(keep[5, 5])
 
+    def test_gt_eval_recall_and_fp(self) -> None:
+        h, w = 100, 100
+        spec = {"tight": [{"poly": [[10, 10], [30, 10], [30, 30], [10, 30]]}], "zone": []}
+        person = np.zeros((h, w), bool)
+        keep = np.zeros((h, w), bool)
+        keep[10:30, 10:20] = True      # nửa vật đặc → recall ≈ 0.5
+        keep[80:90, 80:90] = True      # ngoài zone → FP 100/10000
+        r = p.eval_gt(keep, person, spec)
+        self.assertAlmostEqual(r["recall_tight"], 0.5, delta=0.05)
+        self.assertAlmostEqual(r["fp_frac_canvas"], 0.01, places=4)
+
+    def test_transition_row_found(self) -> None:
+        h, w = 200, 60
+        prof = np.where(np.arange(h) < 140, 0.5, 0.8).astype(np.float32)  # bậc ở hàng 140
+        lin = np.repeat(prof[:, None, None], w, 1).repeat(3, 2)
+        valid = np.ones((h, w), bool)
+        self.assertAlmostEqual(p.find_transition(lin, valid), 140, delta=6)
+
 
 if __name__ == "__main__":
     unittest.main()
