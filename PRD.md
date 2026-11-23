@@ -11,7 +11,7 @@ Ký hiệu **CTN** = cần thực nghiệm, chưa đo; ngưỡng CTN được ch
 **Phạm vi MVP và P1:** mục 7. **Ngoài phạm vi:** mục 10.
 
 ## 3. Đối tượng sử dụng
-Một người dùng duy nhất: chủ dự án, nhiếp ảnh/hậu kỳ ảnh in, quen Photoshop. Giả định dùng thương mại (D4, chưa xác nhận → O1), nên ưu tiên model có giấy phép phù hợp. Máy: MacBook Pro M1 Pro, 16 GB.
+Một người dùng duy nhất: chủ dự án, nhiếp ảnh/hậu kỳ ảnh in, quen Photoshop. Dùng cá nhân, không thương mại (O1 trả lời 2026-11-23); vẫn ưu tiên model giấy phép sạch để mở đường thương mại sau. Máy: MacBook Pro M1 Pro, 16 GB.
 
 ## 4. User journeys
 | ID | Hành trình | Các bước |
@@ -107,7 +107,7 @@ FLUX, Real-ESRGAN, LaMa và mọi pixel do mô hình sinh; xử lý lô; ảnh n
 | D1 | v2 là nguồn chuẩn duy nhất | Đã duyệt |
 | D2 | Phạm vi MVP như mục 7; Trước/Sau tự động → P1 | Đã duyệt |
 | D3 | BiRefNet là dự phòng mask khi Photoshop không khả dụng | Đã duyệt |
-| D4 | Giả định dùng thương mại → ưu tiên model giấy phép phù hợp (DA-V2 Metric Small) | Đã duyệt theo giả định; chờ xác nhận O1 |
+| D4 | Dùng cá nhân, không thương mại (O1, 2026-11-23) → được phép CC-BY-NC-4.0 (DA-V2 Metric Base); ưu tiên Apache-2.0 (Small). Depth Pro (Apple AMLR, chỉ nghiên cứu) loại (S00-10) | Đã xác nhận 2026-11-23 |
 | D5 | Tải DA-V2 Metric Small (trước), Base nếu giấy phép cho phép; Depth Pro chỉ khi giấy phép + RAM cho phép; đọc LICENSE gốc trước khi tải | Đã duyệt; thực hiện ở S00a-2 |
 | D6 | Mặc định "Ưu tiên tỷ lệ" khi độ cao máy lệch | Đã duyệt |
 | D7 | MVP chỉ 1 người | Đã duyệt |
@@ -130,7 +130,7 @@ Ghi chú: không có D10, D11 trong kế hoạch đã duyệt hiện có; nếu 
 ## 12. Thông tin còn thiếu (cần người dùng)
 | ID | Nội dung | Ảnh hưởng |
 |---|---|---|
-| O1 | Xác nhận mục đích thương mại (D4) | Chọn model depth theo giấy phép |
+| O1 | Xác nhận mục đích thương mại (D4) — **đã trả lời: cá nhân (2026-11-23)** | Chọn model depth theo giấy phép |
 | O2 | Bộ golden: 12 ảnh người (6 toàn thân gồm đứng + ngồi ghế, 6 bán thân; tóc tơ, voan, áo trắng, đạo cụ; còn EXIF; **không crop**; ghi chiều cao thật và độ cao máy nếu biết) + 8 ảnh cảnh trống (6 có sàn rõ và vật tiền cảnh, 2 không thấy sàn) + 10 ảnh cảnh có người thật (**kèm chiều cao thật của người trong ảnh**) + **15 ảnh người chụp thật trong bối cảnh tương tự cho test mù (AC-09)** | **Chặn** S00-02…S00-06, S00-08, S00-11 (không chặn S00-01, S00-10) |
 | O3 | File `.icc` của lab (nếu có) | S05 |
 | O4 | RAW: để P1 trừ khi cần ngay (cho biết đuôi file) | Phạm vi |

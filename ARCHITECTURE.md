@@ -223,7 +223,7 @@ Chính sách: dùng từ S03 khi repo đủ lớn để định vị code đúng
 Ứng dụng có Local AI (depth, SAM, ViTMatte, BiRefNet), nên bắt buộc có LocalModelManager.
 | Hạng mục | Quy định |
 |---|---|
-| Thư mục model | `/Users/phuthanh/LLMLocalAI` (chỉ đọc): `matting/{BiRefNet_HR-matting, sam2.1-hiera-base-plus, vitmatte-base-composition-1k}`; depth và các model mới: thêm vào đây **chỉ khi được phép** |
+| Thư mục model | `/Users/phuthanh/LLMLocalAI` (chỉ đọc): `matting/{BiRefNet_HR-matting, sam2.1-hiera-base-plus, vitmatte-base-composition-1k}`, `depth/{Depth-Anything-V2-Metric-Hypersim-Small, Depth-Anything-V2-Metric-Hypersim-Base}` (tải 2026-11-23, S00-10); depth và các model mới: thêm vào đây **chỉ khi được phép** |
 | API | `acquire(model_id) → handle` (chờ Semaphore, spawn worker, nạp trọng số, kiểm hash) · `release(handle)` (gửi `shutdown`, chờ thoát, xác nhận PID chết) · `status()` |
 | Đồng thời | Semaphore(1) cho mọi tiến trình nặng, gồm cả Photoshop |
 | Vòng đời | Worker thoát hẳn trước khi nạp model sau; giải phóng khi xong node, khi huỷ, hoặc khi đóng app |
