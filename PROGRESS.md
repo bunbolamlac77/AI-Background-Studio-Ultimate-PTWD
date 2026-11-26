@@ -7,7 +7,7 @@
 ## Trạng thái tổng thể (2026-11-26)
 
 - **Current milestone:** `M0` (PoC & nền tảng)
-- **Current task:** `M0-01` — PoC LBM trên MPS. `.ai-handoff/TASK.md` đã viết, **chờ người dùng duyệt cài gói + tải model rồi giao cho Antigravity**.
+- **Current task:** `M0-01I` — chặn phông chạm biên khung + bóng sàn dưới đôn, đo lỗi bằng máy (`leaks`), kiểm chéo 3 ảnh mới. `.ai-handoff/TASK.md` đã viết, người dùng duyệt 2026-11-26, giao cho Antigravity.
 - **Last verified checkpoint:** 2026-11-26 — rà soát Tech Lead (Claude) bộ tài liệu `1.0.0`, đối chiếu với số đo thật ở commit `a02969f`; viết lại tài liệu lên `1.1.0`. Không có mã nguồn mới, không cài gói, không tải model.
 - **Files changed (2026-11-26):** `PROJECT_SPECIFICATION.md`, `PRD.md`, `ARCHITECTURE.md`, `TASKS.md`, `GEMINI.md`, `RULES.md`, `DESIGN.md`, `PROGRESS.md`, `.ai-handoff/MASTER_PLAN.md`, `.ai-handoff/TASK.md`.
 - **Tests executed:** chưa có mã → `NOT STARTED`.
@@ -45,6 +45,7 @@
 | O-05 | `pyproject.toml` bị xoá ở working tree → `M0-01` tạo lại từ `git show HEAD:pyproject.toml` | Trong `M0-01` |
 | O-06 | Đọc `phys_footprint` của Photoshop qua `proc_pid_rusage` chưa kiểm → governor dùng memory pressure | Kiểm ở `M0-03` |
 | O-07 | AC-03 cần ≥ 6 cặp ảnh thật (mẫu × nền) | Trước `M1-03` |
+| O-08 | Nạp LBM `bfloat16` streaming (M0-01E) chưa so khớp đầu ra với cách nạp cũ (buffer tính lúc khởi tạo ở `bfloat16` có thể lệch nhẹ). Chạy cùng `I_pre` hai cách nạp, so sai khác | Trước khi đưa vào worker `M2` |
 | I-22 (cũ) | Sai số chiều cao người trên cảnh thật chưa kiểm (không có ảnh có chiều cao thật) | Mở — không chặn |
 
 ---
@@ -65,7 +66,15 @@
 
 | Task | Trạng thái | Ghi chú |
 | :--- | :--- | :--- |
-| `M0-01` | `ASSIGNED` (2026-11-26) | Đã giao cho `agy`; chờ `RESULT.md` |
+| `M0-01` | `REVIEW` (2026-11-26) | Có RESULT (`.ai-handoff/archive/M0-01_RESULT.md`); LBM `B_t64` chạy được; lỗi mask + P3 ở bán thân/cận mặt → M0-01B; chờ Claude kiểm lại + người dùng chấm |
+| `M0-01B` | `REVIEW` (2026-11-26) | Đạt kỹ thuật; người dùng chưa ưng (mất bình/bàn, nền chưa xoá phông) → M0-01C |
+| `M0-01C` | `REVIEW` (2026-11-26) | PASS kỹ thuật; cận mặt/bán thân đạt; toàn thân còn lỗi → M0-01D |
+| `M0-01D` | `REVIEW` (2026-11-26) | Đạt một phần: hết thanh cuộn phông, `09648` đúng cỡ; còn sàn sáng, lỗ bình, ngưỡng khớp mẫu → M0-01E |
+| `M0-01E` | `REVIEW` (2026-11-26) | PASS 7/7; 5 việc thêm do người dùng yêu cầu trực tiếp (xem `TASKS.md`); còn O-08. Người dùng chấm: còn nhiều chi tiết thừa → M0-01F |
+| `M0-01F` | `REVIEW` (2026-11-26) | Đạt một phần: SAM sạch sàn khối đặc, giữ đợt gỗ đôn; mất hoa/cành (`detail_loss` đến 19,5%); Claude chạy lại khớp bit → M0-01G |
+| `M0-01G` | `REVIEW` (2026-11-26) | Gần đạt: hoa mảnh khôi phục, phông lọt `370→8` px; còn 4 lỗi có nguyên nhân rõ; Claude chạy lại khớp bit → M0-01H |
+| `M0-01H` | `REVIEW` (2026-11-26) | 6 ảnh chuẩn đạt số đo, Claude chạy lại `09648`/`09601` khớp bit. Chưa PASS: ảnh kiểm chéo `09601` lọt dải phông biên trái ~80×970 px (2K); `09716` còn 3 mảnh sàn xám dưới đợt đôn (~35–50×20–35 px). → M0-01I |
+| `M0-01I` | `ASSIGNED` (2026-11-26) | `edge_bg` + bóng sàn thông ra ngoài + `leaks`; 9 ảnh phát triển + 3 kiểm chéo mới; chờ `RESULT.md` |
 | `M0-02` | `TODO` | Chờ M0-01, O-03 |
 | `M0-03` | `TODO` | Chờ M0-01 |
 | `M0-G` | `TODO` | Cổng chọn oracle |

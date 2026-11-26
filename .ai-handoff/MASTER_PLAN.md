@@ -18,7 +18,14 @@ Cập nhật: 2026-11-26. Claude chỉ Tech Lead/QA; Antigravity (`agy`) code. N
 ## 3. Thứ tự giao việc
 | Lượt | Task | Ai | Điều kiện | Trạng thái |
 |---|---|---|---|---|
-| 1 | M0-01 PoC LBM | agy | #1 (đã duyệt 2026-11-26) | ĐÃ GIAO, chờ RESULT.md |
+| 1 | M0-01 PoC LBM | agy | #1 (đã duyệt 2026-11-26) | CÓ RESULT, chờ kiểm (lưu ở `archive/`) |
+| 1b | M0-01B tách nền BiRefNet + neo cạnh cắt | agy | M0-01; duyệt tải BiRefNet (2026-11-26) | CÓ RESULT, người dùng chưa ưng (lưu ở `archive/`) |
+| 1c | M0-01C giữ đạo cụ + phóng & làm mờ nền | agy | M0-01B; duyệt 2026-11-26 | PASS kỹ thuật, còn lỗi toàn thân (lưu ở `archive/`) |
+| 1d | M0-01D bóng sàn + thanh cuộn phông + cỡ cảnh theo mặt | agy | M0-01C; duyệt 2026-11-26 | REVIEW: đạt một phần → 1e |
+| 1e | M0-01E sàn sáng phẳng + lấp lỗ đạo cụ + z/r liên tục | agy | M0-01D; duyệt 2026-11-26 | REVIEW: PASS 7/7; 5 việc thêm do người dùng yêu cầu |
+| 1f | M0-01F mask đạo cụ bằng SAM 2.1 Small (gợi ý tự động) | agy | M0-01E; duyệt 2026-11-26 (tải ~184 MB) | REVIEW: đạt một phần → 1g (lưu ở `archive/`) |
+| 1g–1h | M0-01G, M0-01H mask đạo cụ lai SAM + chi tiết mảnh | agy | duyệt 2026-11-26 | REVIEW (lưu ở `archive/`) |
+| 1i | M0-01I phông chạm biên + bóng sàn dưới đôn + đo `leaks` | agy | M0-01H; duyệt 2026-11-26 | ĐÃ GIAO, chờ RESULT.md |
 | 2 | M0-02 PoC Gemini | agy | M0-01 + #3; Claude xác minh model/giá | CHỜ |
 | 3 | M0-03 khung + governor + model | agy | M0-01 | CHỜ |
 | 4 | M0-G cổng chọn oracle | Claude + người dùng | M0-01, M0-02 | CHỜ |
