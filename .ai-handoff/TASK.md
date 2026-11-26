@@ -1,69 +1,91 @@
-# TASK — S00-01
+# TASK — M0-01 PoC hoà sáng LBM trên MPS
 
-> **Trạng thái: ĐÃ GIAO (2026-11-22).** Người dùng đã duyệt O9 (`git init` + baseline) và phép cài package cho S00-01 trong phạm vi danh sách ở mục "Yêu cầu kỹ thuật" 2.
+> **Trạng thái: ĐÃ DUYỆT — GIAO CHO `agy` (2026-11-26).** Người dùng đã duyệt: cài `diffusers` + `lbm --no-deps`, tải `jasperai/LBM_relighting` (~5 GB) vào `/Users/phuthanh/LLMLocalAI/relighting/lbm-relighting/`. Coding Agent làm đúng task này, ghi `.ai-handoff/RESULT.md`, rồi dừng.
 
-**Task ID:** S00-01 (milestone S00a-1)
+**Task ID:** M0-01 (milestone M0). **Model:** `Gemini 4 Neon (High)`.
 
-**Mục tiêu:** Dựng môi trường `.venv` Python 3.12 bằng `uv`, ghim ma trận phiên bản, viết `tools/probe_env.py` kiểm chứng thật: import, MPS, đọc ảnh không hạ bit, CMM 16-bit/float, định dạng model cục bộ, chế độ offline. Đây là PoC — kết quả là **số đo và kết luận**, không phải tính năng.
+## Mục tiêu
+Trả lời bằng số đo thật và ảnh thật:
+1. LBM_relighting chạy được trên M1 Pro 16 GB không? Đỉnh `phys_footprint`, thời gian nạp, thời gian suy luận theo số bước.
+2. Có lỗi NaN/ảnh đen của SDXL VAE trên MPS không, cấu hình nào tránh được?
+3. Ảnh LBM trả về có trôi hình học so với ảnh vào không (sai dư căn ECC)?
+4. Tỉ lệ sáng `R` (công thức P4 trong `PROJECT_SPECIFICATION.md`) áp lên chủ thể gốc có cho kết quả đẹp trên ảnh thật không? → người dùng chấm.
+5. (Phụ) Công thức đặt vị trí khớp chân trời (P3) cho bố cục hợp lý không?
 
-**Phạm vi:** Chỉ môi trường + script probe + test của probe. Không viết module sản phẩm (`domain/`, `adapters/`, `app/`…).
+Đây là PoC: sản phẩm là **số đo + ảnh + báo cáo**, không phải module sản phẩm. Kết quả xấu vẫn PASS nếu đo thật, báo thật.
 
-**File được phép chỉnh sửa / tạo:**
-- `pyproject.toml`, `uv.lock`, `.python-version`
-- `tools/probe_env.py`, `tools/probe_fixtures.py` (sinh ảnh thử tổng hợp)
-- `tests/unit/test_probe_env.py`
-- `tools/probe_out/` (log + JSON kết quả probe; ảnh thử tổng hợp tự sinh)
-- `.venv/` (do `uv` tạo)
-- `.ai-handoff/RESULT.md`
+## Đọc trước
+- `PROJECT_SPECIFICATION.md` mục 2 (INV), 3 (bảng model), 4 (P3, P4).
+- `GEMINI.md` mục 3, 8, 10. `RULES.md` mục 1, 2.
+- Số đo cũ: `PROGRESS.md` mục "Số đo đã có". Bài học: quên đặt trần MPS → 21.7 GB, swap (I-16).
 
-**File không được chỉnh sửa:**
-- `CLAUDE.md`, `PRD.md`, `ARCHITECTURE.md`, `DESIGN.md`, `RULES.md`, `TASKS.md`, `PROGRESS.md`, hai file `Đặc tả kỹ thuật — … .md`
-- `.ai-handoff/MASTER_PLAN.md`, `.ai-handoff/TASK.md`, `.ai-handoff/REVIEW.md`
-- **Mọi thứ trong `/Users/phuthanh/LLMLocalAI`** (chỉ đọc; không ghi, không tạo cache trong đó)
-- Không đọc `tests/golden/` (ảnh người thật) nếu có.
+## Dữ liệu
+- Ảnh mẫu (chỉ đọc): `/Users/phuthanh/HINHANH/26.10 Stu Win/` — `PWD09579` (ngồi, đạo cụ), `PWD09648` (voan, cầm hoa), `PWD09667` (bán thân). Tìm đúng file bằng tên trong thư mục này (không quét toàn ổ).
+- Ảnh nền (chỉ đọc): `/Users/phuthanh/HINHANH/26.10 Stu Win/Nền/12.jpg`; nếu người dùng đã chép thêm ảnh nền sen vào `Nền/` thì dùng thêm.
+- 3 cặp: mỗi ảnh mẫu × 1 nền (ưu tiên nền sen nếu có).
 
-**Yêu cầu kỹ thuật:**
-1. Python: `uv` + `~/.local/bin/python3.12`; ghim patch cụ thể trong `.python-version` (ví dụ 3.12.8 — dùng bản thực có). Không dùng `python3` hệ thống (3.14.7).
-2. Ma trận khởi điểm (`ARCHITECTURE.md` mục 1): `torch==2.5.1`, `torchvision==0.20.1`, `transformers==4.56.2`, `numpy==1.26.4`, `opencv-python-headless==4.11.0.86`, `scipy`, `scikit-image`, `tifffile`, `Pillow`, `pillow-heif`, `PySide6>=6.8`, `psutil>=6.0` — ghim chính xác bản đã cài. **Cấm** `diffusers`, `accelerate`, `rawpy`, `psd-tools`, `pytoshop`. Gói nào cài lỗi/lệch → ghi lại, **không** tự thay bằng gói khác; gói thiếu cho SAM 2.1/BiRefNet chỉ **liệt kê** (O11), không cài.
-3. Probe (mỗi mục in PASS/FAIL/SKIP + số đo, ghi `tools/probe_out/probe.json`):
-   - **Import + MPS:** mọi gói import được; `torch.backends.mps.is_available()`.
-   - **Đọc ảnh (sinh ảnh thử tổng hợp, không dùng ảnh thật):** PNG RGB16, TIFF16 (cả planar) đọc ra giá trị > 255, đúng dtype; **không** đọc > 8-bit bằng Pillow. HEIC 10-bit qua `pillow_heif` với `convert_hdr_to_8bit=False` → giá trị > 255. HEIC 8 hướng không xoay hai lần; đọc được nclx. Không sinh được HEIC 10-bit/8 hướng → SKIP kèm lý do, không giả PASS.
-   - **CMM:** thử `liblcms2` qua `ctypes` (`TYPE_RGB_16`, `TYPE_RGB_FLT`) và/hoặc ColorSync; chuyển đổi với profile ma trận và profile LUT; sai số so với tham chiếu ≤ 1 LSB 16-bit. Ghi đề xuất chọn CMM. `PIL.ImageCms` chỉ ghi nhận cho 8-bit. Thiếu `liblcms2` trên máy → ghi rõ, không cài qua Homebrew khi chưa có phép.
-   - **Model (chỉ đọc):** với từng thư mục BiRefNet_HR-matting, sam2.1-hiera-base-plus, vitmatte-base-composition-1k trong `/Users/phuthanh/LLMLocalAI`: định dạng (safetensors/.bin; HF/checkpoint gốc), SHA-256 trọng số; nạp thử với torch 2.5.1 + transformers 4.56.2 khi định dạng cho phép. Không chuyển đổi trọng số. Không nạp đồng thời hai model; giải phóng trước khi nạp model sau (INV-09). Đo `phys_footprint` đỉnh (không dùng RSS). Bỏ qua `big-lama`.
-   - **Offline:** đặt `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, `HF_DATASETS_OFFLINE=1` trước import; `local_files_only=True`; chốt chặn `socket.socket.connect` ném lỗi — nạp model vẫn thành công.
-4. Cấm (INV-11): `df`, `du`, `diskutil info`, `shutil.disk_usage`, `os.statvfs`. Không mạng ngoài lệnh `uv` cài gói đã liệt kê. Không tải model.
-5. Code: type hints, tiếng Việt cho thông báo, lỗi một dòng không traceback ở output người đọc (traceback đầy đủ vào log).
-6. Lệnh chạy > 2 phút → chạy nền, không để tiến trình mồ côi.
+## Cài đặt (đã được duyệt khi giao task)
+1. Tạo lại `pyproject.toml` từ `git show HEAD:pyproject.toml` (đổi `description`), thêm `diffusers` ghim phiên bản cụ thể tương thích `torch 2.6.0` / `transformers 4.56.2` / `numpy 1.26.4`. **Không** nâng torch/transformers/numpy.
+2. `lbm`: `uv pip install --no-deps "lbm @ git+https://github.com/gojasper/LBM.git@<commit>"` — ghim commit hash, ghi lệnh + hash vào RESULT và comment trong `pyproject.toml`.
+3. Nếu `lbm` cần thêm gói ngoài `diffusers` để import/suy luận: **dừng, liệt kê gói + lý do trong RESULT**, không tự cài.
+4. Tải `jasperai/LBM_relighting` vào `/Users/phuthanh/LLMLocalAI/relighting/lbm-relighting/` bằng `huggingface_hub` với `HF_HOME` trỏ vào thư mục tạm (không phải kho model). Ghi SHA-256 + kích thước từng file vào `/Users/phuthanh/LLMLocalAI/relighting/lbm-relighting/manifest.json`. Đọc license trên model card, ghi vào manifest + RESULT. Đây là **lần ghi duy nhất** được phép vào kho model.
+5. Dùng API nạp/suy luận theo **ví dụ inference chính thức trong repo LBM** (ghi đường dẫn file ví dụ đã theo). Không đoán API.
 
-**Tests phải chạy:**
-- `.venv/bin/ruff check tools tests` (nếu ruff chưa có trong ma trận: thêm làm dev-dependency và ghi lý do trong RESULT.md)
+## Yêu cầu kỹ thuật
+1. **Worker riêng:** mỗi cấu hình đo chạy trong 1 tiến trình con (`subprocess` danh sách tham số, không `shell=True`), tuần tự. Cha poll `proc_pid_rusage(RUSAGE_INFO_V4).ri_phys_footprint` của con ≤ 0.1 s qua `ctypes` (không dùng RSS). Con tự báo thêm `torch.mps.driver_allocated_memory()`. Con chết hẳn trước khi chạy con kế; cuối mỗi lần chạy báo 0 PID sót.
+2. **Trần MPS:** con gọi `torch.mps.set_per_process_memory_fraction(...)` ứng với ~9 GB trước khi nạp model; ghi fraction và mẫu số đã dùng.
+3. **Offline lúc suy luận:** `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, nạp từ đường dẫn local; chặn socket ngoài loopback trong con.
+4. **Chặn Photoshop:** nếu Photoshop đang chạy → ⛔ dừng, báo 1 dòng (không tự tắt Photoshop).
+5. **Mask PoC (không dùng model):** tách chủ thể khỏi phông trắng bằng khoảng cách màu tới trường trắng ước lượng từ viền ảnh + ngưỡng + morphology + feather. Chất lượng viền không phải mục tiêu của PoC.
+6. **Đặt vị trí PoC (P3):** `v_h_mẫu` = dòng giữa ảnh mẫu, `v_h_nền` = dòng giữa ảnh nền (PoC chưa có MoGe-2); chọn `s` để chủ thể cao ~70% khung; `v_chân_nền = v_h_nền + s·(v_chân_mẫu − v_h_mẫu)`, kẹp `≤ 0.97·H`; `x` giữa khung. Ghi `s`, `v_chân_nền` mỗi cặp.
+7. **`I_pre`:** ghép nền + chủ thể đã đặt, thu về cỡ LBM `1024×1536` (bội 64, giữ tỉ lệ nền).
+8. **Ma trận đo (mỗi cặp ảnh):**
+   - Cấu hình A: UNet `float16`, VAE `float32` + `enable_tiling()` (nếu API cho phép), số bước 1, 2, 4.
+   - Nếu A ra NaN/đen: thử VAE upcast/các tuỳ chọn chính thức của repo; ghi từng lần thử.
+   - Nếu `1024×1536` OOM hoặc đỉnh > 9.5 GB: chạy `768×1152` và ghi rõ.
+   - Không chạy cấu hình fp32 toàn phần nếu ước tính vượt trần (ghi lý do).
+9. **Phân tích (trong cha, không cần model):**
+   - Kiểm `np.isfinite` + phát hiện ảnh đen.
+   - Căn ECC affine (`cv2.findTransformECC`) giữa độ chói `I_lbm` và `I_pre`: ghi dịch chuyển (px) và sai dư trên vùng chủ thể.
+   - `R = clip((GF(I_lbm)+0.02)/(GF(I_pre)+0.02), 0.25, 3.2)`, Guided Filter `r=16` trong Linear sRGB.
+   - Kết quả quotient ở cạnh dài 2048: chủ thể gốc (ảnh mẫu thu nhỏ) `⊙ ((1−0.85) + 0.85·R)` ghép lên nền.
+10. **Đầu ra** `tools/m0_01_out/<cặp>/` (gitignore): `I_pre.png`, `I_lbm_<cấu hình>_<bước>.png`, `R_vis.png`, `quotient_2k.png`, `sheet.jpg` (I_pre | I_lbm | quotient cạnh nhau), `metrics.json`. Thêm `tools/m0_01_out/summary.json`.
+11. Type hints; thông báo tiếng Việt; không đọc ảnh > 8-bit bằng Pillow; không lệnh quét đĩa.
+
+## File được phép tạo/sửa
+- `pyproject.toml` (tạo lại), `uv.lock`
+- `.gitignore` (thêm `tools/m0_01_out/`)
+- `tools/poc_lbm_relight.py` (+ tối đa 1 file hỗ trợ `tools/poc_common.py`)
+- `tests/__init__.py`, `tests/unit/__init__.py`, `tests/unit/test_m0_01_poc_lbm.py`
+- `tools/m0_01_out/` (đầu ra), `.ai-handoff/RESULT.md` (ghi đè)
+- `/Users/phuthanh/LLMLocalAI/relighting/lbm-relighting/` (chỉ bước tải + `manifest.json`)
+
+## File không được sửa
+Mọi `*.md` tài liệu (`PROJECT_SPECIFICATION.md`, `PRD.md`, `ARCHITECTURE.md`, `DESIGN.md`, `RULES.md`, `TASKS.md`, `PROGRESS.md`, `GEMINI.md`), `.ai-handoff/MASTER_PLAN.md`, `.ai-handoff/TASK.md`, `.ai-handoff/REVIEW.md`; ảnh nguồn; mọi thứ khác trong `/Users/phuthanh/LLMLocalAI`. Không tạo `src/`.
+
+## Tests phải chạy
+- `.venv/bin/ruff check tools tests`
 - `.venv/bin/python -m unittest discover -s tests -v`
-- `.venv/bin/python tools/probe_env.py` → in tóm tắt + ghi `tools/probe_out/probe.json`
+- Unit test tối thiểu (không nạp model): kích thước LBM bội 64 giữ tỉ lệ; phát hiện NaN/ảnh đen; quotient với `R ≡ 1` trả đúng ảnh vào; mask phông trắng trên ảnh tổng hợp (IoU ≥ 0.95); công thức đặt vị trí trên số liệu giả; ECC khôi phục dịch chuyển 2 px trên ảnh tổng hợp (sai số ≤ 0.2 px); quét mã: không `shell=True`, không lời gọi quét đĩa.
+- Chạy đo thật (Photoshop đã đóng) toàn ma trận ở mục 8; lệnh dài > 2 phút chạy nền, không để tiến trình mồ côi.
 
-`test_probe_env.py` tối thiểu: ảnh PNG16/TIFF16 tổng hợp đọc ra giá trị > 255; hàm đọc ảnh probe không gọi Pillow cho ảnh > 8-bit; chốt socket chặn kết nối thật; script không chứa lời gọi bị cấm ở mục 4 (quét mã nguồn).
+## Điều kiện PASS (Claude kiểm lại)
+- `ruff` sạch; unittest xanh; Claude chạy lại được ít nhất 1 cấu hình và ra số cùng bậc.
+- Có bảng số đo đủ ma trận (hoặc FAIL/SKIP kèm lý do thật); có ảnh `sheet.jpg` cho 3 cặp.
+- 0 PID sót; `git status` chỉ có file trong danh sách; kho model chỉ thêm đúng thư mục LBM; SHA-256 trong manifest khớp file.
 
-**Điều kiện PASS (Claude tự kiểm lại):**
-- `ruff` sạch; unittest xanh; probe chạy hết, mọi mục có PASS/FAIL/SKIP + lý do, không mục nào "giả PASS".
-- `pyproject.toml` ghim chính xác; `.python-version` là 3.12.x.
-- Không file nào ngoài danh sách được phép bị sửa/tạo (kiểm bằng `git status`).
-- Không ghi gì vào `LLMLocalAI` (so mtime/danh sách trước–sau); SHA-256 trọng số ghi trong `probe.json`.
-- Danh sách gói thiếu (O11) và lệch ma trận được liệt kê rõ.
-- Lưu ý: PoC có thể có mục FAIL về kỹ thuật (ví dụ HEIC xoay sai) — task vẫn PASS nếu kết quả **đo thật và báo trung thực**; task FAIL nếu probe không chạy, số đo thiếu, hoặc báo sai.
+## Rủi ro đã biết
+- SDXL VAE fp16 trên MPS hay ra NaN → lý do giữ VAE fp32.
+- Model ~5 GB + VAE fp32 + activations 1024×1536 có thể sát trần → có phương án 768×1152.
+- LBM có thể dịch chủ thể vài px → chính là điều cần đo (ECC).
 
-**Rủi ro:**
-- transformers ≥ 4.50 từ chối `.bin` khi torch < 2.6 → ghi lại, đề xuất nâng torch, **không tự nâng**.
-- torch 2.5.1 có thể không có wheel phù hợp → ghi lỗi nguyên văn, dừng mục đó.
-- Nạp model tốn RAM: không chạy khi Photoshop đang mở; chỉ một model một lúc.
-- HEIC mẫu 10-bit/8 hướng có thể không tự sinh được → SKIP có lý do.
+## Báo cáo bắt buộc (`.ai-handoff/RESULT.md`)
+1. Task ID, trạng thái.
+2. File đã tạo/sửa; lệnh cài nguyên văn (phiên bản, commit hash); license model.
+3. Bảng số đo: cặp × cấu hình × số bước → nạp (s), suy luận (s), đỉnh `phys_footprint` (GB), MPS allocated, NaN/đen, ECC dịch chuyển (px).
+4. Đường dẫn `sheet.jpg` từng cặp + nhận xét ngắn (không tự kết luận "đẹp" thay người dùng).
+5. `s`, `v_chân_nền` từng cặp (P3).
+6. Kết quả unittest/ruff; kiểm 0 PID sót; `git status`.
+7. Vấn đề cần Claude/người dùng quyết (ví dụ: gói thiếu, OOM, NaN không tránh được).
 
-**Báo cáo bắt buộc (`.ai-handoff/RESULT.md`):**
-1. Task ID và trạng thái thực hiện.
-2. Danh sách file đã tạo/sửa.
-3. Tóm tắt thay đổi.
-4. Lệnh đã chạy (nguyên văn) và output tóm tắt; bảng kết quả probe từng mục.
-5. Số PASS/FAIL/SKIP của unittest.
-6. Ma trận phiên bản thực cài; gói lỗi/lệch; gói thiếu (O11).
-7. Đề xuất CMM; định dạng + SHA-256 từng model.
-8. Vấn đề cần Claude/người dùng phê duyệt.
-
-Dừng sau khi ghi RESULT.md. Không commit, không nhận task kế.
+Dừng sau khi ghi RESULT.md. Không commit, không sửa tài liệu, không nhận task kế.

@@ -1,102 +1,81 @@
-# RULES — Quy tắc phát triển
+# RULES — AI Background Studio Ultimate
 
-Quy tắc cốt lõi nằm ở `CLAUDE.md`; file này là bản chi tiết. Xung đột → `CLAUDE.md` thắng, rồi sửa file này. Mã `INV-xx` là bất biến, kiểm bằng test tự động; vi phạm → `InvariantViolationError`.
+Bộ quy tắc bắt buộc cho mọi tác nhân triển khai, kiểm thử và nghiệm thu trên môi trường **Antigravity (hệ model Gemini 4)**. Mọi vi phạm quy tắc phần cứng, bảo mật hoặc quy trình kiểm chứng đều bị từ chối nghiệm thu.
 
-## 1. Bất biến sản phẩm (INV-01..17)
-| ID | Quy tắc |
-|---|---|
-| INV-01 | Tệp nguồn không bao giờ bị ghi; SHA-256 trước = sau. Photoshop chỉ mở bản chuẩn hoá, không mở bản gốc |
-| INV-02 | Người giữ độ phân giải gốc 1:1, không scale/xoay/warp; chỉ nền được biến đổi (kể cả xoay bù roll) |
-| INV-03 | Không mô hình sinh nào ghi lên pixel có α > 0 của người |
-| INV-04 | Chỉnh trên người chỉ là phép toàn cục hoặc bản đồ hệ số trơn có tham số, lưu lại được; tính trong float không clip; tách layer riêng trong PSD |
-| INV-05 | α float32 trong [0,1], không NaN/Inf; vùng bán trong suốt bắt buộc có ước lượng màu tiền cảnh F |
-| INV-06 | Vùng mắt–mũi–miệng không bị vật thể Trước che nếu chưa được cho phép |
-| INV-07 | Relight (P1) chỉ sinh bản đồ hệ số sáng tần số thấp; không ghi pixel chi tiết |
-| INV-08 | Xử lý 16-bit/float32 từ đầu đến cuối; không âm thầm hạ bit, hạ độ phân giải, bỏ ICC; input 8-bit gắn cờ ⚠. Không đọc ảnh > 8-bit bằng Pillow; `pillow_heif` luôn `convert_hdr_to_8bit=False`; mỗi định dạng có test chứng minh giá trị > 255 còn nguyên |
-| INV-09 | Tối đa 1 tiến trình nặng cùng lúc (model worker hoặc bước Photoshop = lúc script JSX của app đang chạy); chỉ một phiên bản app; không còn tiến trình con sau khi đóng app |
-| INV-10 | Offline; không tự tải model; không ghi dữ liệu dự án vào `/Users/phuthanh/LLMLocalAI`; model worker đặt biến offline HF, `local_files_only=True`, chốt socket; Select Subject chạy Device |
-| INV-11 | Không dùng `shutil.disk_usage`, `statvfs`, `df`, `du` (static gate); hết đĩa xử lý bằng bắt `OSError` errno 28 |
-| INV-12 | Mọi kết quả kèm provenance: hash đầu vào, model + hash trọng số, tham số, phiên bản code, cảnh báo |
-| INV-13 | Không giả thành công: thiếu model, lỗi ICC, cảnh không tương thích → ⚠/⛔ kèm lý do |
-| INV-14 | Mọi phép ghép, blur, resample, bóng tính trong không gian tuyến tính; chỉ mã hoá gamma khi xuất |
-| INV-15 | Script Photoshop chỉ thao tác trên document do chính nó mở (object từ `open()`), không bao giờ dùng `activeDocument` |
-| INV-16 | Lưu không ghi đè file đã có nếu chưa xác nhận; ghi theo thứ tự temp (cùng thư mục) → `F_FULLFSYNC` → `os.replace` → fsync thư mục; lỗi giữa chừng xoá file tạm |
-| INV-17 | Không bao giờ xoá file người dùng đã xuất; file xuất nằm ngoài thư mục job; dọn job/cache chỉ chuyển vào Thùng rác, không xoá vĩnh viễn |
+---
 
-## 2. Coding
-- **Clean code:** hàm ngắn một việc; tên nói đúng ý; không code chết; không comment lặp lại code; comment giải thích "vì sao" khi không hiển nhiên.
-- **Modular:** tuân phân lớp `domain ← storage ← adapters ← workers ← pipeline ← app`; không vòng import (có test). Thuật toán là hàm thuần trong `adapters/`, không I/O ẩn (ngoại lệ có chủ đích: `adapters/photoshop`). `domain/` chỉ stdlib + numpy. `app/` không chứa nghiệp vụ, không import torch — kể cả gián tiếp: torch/transformers chỉ import bên trong entrypoint model worker; test `import abs_studio.app` → `'torch' not in sys.modules`.
-- **Tiến trình:** UI không chạy node trên ảnh độ phân giải đầy đủ. Worker không ghi gì ra stdout ngoài kênh giao thức (fd 3); kết quả mảng ghi xong và `replace` trước khi báo `done`.
-- **Type safety:** type hints đầy đủ ở API công khai; dùng `dataclass`/`Enum`; kiểu mảng ghi rõ dtype/shape trong docstring. Lưu ý: `ruff` **không** kiểm kiểu; hiện type hints chỉ được kiểm gián tiếp qua test. Thêm type checker (pyright/mypy) cần duyệt (đề xuất ở S01).
-- **Error handling:** ném lỗi có kiểu từ `domain/errors.py`; không `except:` trần; không nuốt lỗi; không giả thành công. Thông điệp người dùng tiếng Việt một dòng; traceback chỉ vào log.
-- **Security:** không network trong runtime; không nối chuỗi vào lệnh shell/osascript; tham số qua JSON UTF-8; không ghi file nguồn; không lưu secret; xác thực đường dẫn (không ghi ngoài thư mục job/đích do người dùng chọn).
-- **Testing:** mỗi thuật toán/bất biến có unit test; mỗi node có integration test trên golden; dùng `unittest`. Không đánh dấu hoàn thành khi chưa chạy test thật. Sửa lỗi phải kèm test tái hiện.
-- **Số học ảnh:** float32 tuyến tính; không clip sớm; kiểm NaN/Inf ở biên node; Lanczos3 kẹp âm khi phóng, area khi thu nhỏ. Tham số có kích thước không gian lưu theo đơn vị vật lý/chuẩn hoá theo m_p, không theo pixel (preview và final phải cho cùng hình).
-- **Quy mô thay đổi:** chỉ sửa trong phạm vi task; không refactor ngoài phạm vi; không thêm tính năng ngoài `PRD.md`.
+## 1. Coding Rules
 
-## 3. Photoshop script
-1. `osascript` → `tell application id "com.adobe.Photoshop"` → `do javascript` một file JSX cố định; tham số qua file JSON UTF-8. Đường dẫn JSX/JSON truyền qua `argv` (`on run argv`), không nhúng vào chuỗi lệnh; bọc `with timeout of N seconds` (mặc định AppleEvent chỉ 120 giây).
-2. Test đường dẫn tiếng Việt (NFC và NFD), dấu cách, dấu nháy.
-3. `app.displayDialogs = DialogModes.NO`; lưu và trả lại preference bị đổi.
-4. Chỉ thao tác document do script mở (INV-15); `try/finally` đóng mọi document đó, không lưu.
-5. Script ghi `status.json` (qua file tạm + `File.rename`) chứa `nonce` của lần chạy; app xoá `status.json` cũ trước khi chạy, chỉ tin file đúng `nonce`, không tin mã thoát.
-6. Timeout theo bước; quá hạn → ⛔, không kill Photoshop. Huỷ bằng file cờ; script kiểm cờ giữa các bước.
-7. Quyền Automation: `NSAppleEventsUsageDescription`; launcher Swift biên dịch; lỗi -1743 → hướng dẫn cài đặt (**CTN**).
-8. Không worker model nào chạy khi script Photoshop chạy (INV-09).
-9. Thiếu Photoshop/script lỗi → ⛔ kèm lý do; bộ layer TIFF vẫn được giữ.
-10. JSX là ES3: không có `JSON` → dùng `lib/json_es3.jsx` tự viết (không `eval`), cấm `eval`; đọc/ghi file với `encoding = "UTF-8"`.
-11. Select Subject chạy chế độ Device; không xác nhận được → ⛔ (INV-10).
-12. Không dùng clipboard; không đụng document/lịch sử của người dùng; Photoshop bận hoặc có hộp thoại modal → ⚠ và chờ, không xếp hàng mù.
-13. Photoshop 16-bit = 15 bit + 1: so khớp giá trị với sai số ≤ 1/32768.
-14. Lỗi lưu (hết đĩa) bên trong Photoshop phải được bắt trong JSX và ghi vào `status.json`.
+1. **Clean Code & Modular Architecture:** Mỗi file chỉ đảm nhận 1 trách nhiệm duy nhất đúng cấu trúc trong [ARCHITECTURE.md](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/ARCHITECTURE.md); không trùng lặp logic; tách hàm ngắn gọn, dùng early return, giữ nguyên comment/docstring hiện hữu không liên quan đến thay đổi.
+2. **Type Safety:** Mọi hàm, phương thức, dataclass trong `src/` và `tools/` viết trên Python `3.12` bắt buộc có type annotations đầy đủ (`from __future__ import annotations` hoặc cú pháp 3.12 chuẩn); vượt qua `ruff check` sạch `0` lỗi.
+3. **Error Handling:** Không nuốt ngoại lệ thầm lặng (`except Exception: pass` bị cấm). Sử dụng đúng hệ thống ngoại lệ của dự án (`ARCHITECTURE.md` mục 6), thu hồi tiến trình con và dọn file tạm trong `finally`, trả thông báo lỗi 1 dòng tiếng Việt rõ nguyên nhân.
+4. **Security:**
+   - Cấm tuyệt đối `shell=True` trong `subprocess`; luôn truyền danh sách tham số tường minh.
+   - Runtime sản phẩm chỉ nạp trọng số `.safetensors` (`INV-07`): SHA-256 ghi vào `manifest.json` 1 lần khi cài, lúc chạy kiểm `size + mtime`; không nạp `.bin`/`.pth` từ `pickle`.
+   - Worker AI cục bộ chạy offline (`INV-05`: `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, `HF_DATASETS_OFFLINE=1`, `local_files_only=True`, `socket_blocker`). Kết nối mạng chỉ được phép trong `cloud/gemini_oracle.py` theo mục 7.
+   - Ảnh gốc người dùng và `/Users/phuthanh/LLMLocalAI` là Read-Only tuyệt đối lúc chạy (`INV-06`).
+5. **Testing (Evidence Before Assertions):** Thực hành TDD — viết test trước hoặc song hành với chức năng; chỉ báo cáo `PASS` sau khi trực tiếp chạy lệnh kiểm thử sau lần sửa cuối và chứng kiến toàn bộ test xanh không skip/nới lỏng điều kiện. Tuyệt đối không giả PASS.
+6. **Git Safety:** Không tự động `git push`, `git merge`, `git reset --hard`, hoặc xoá nhánh/lịch sử chưa được người dùng yêu cầu; không commit dữ liệu ảnh thật, `tests/golden/`, `temp_session/` hay bí mật môi trường.
+7. **Dependency Management:** Mọi gói phải ghim trong `pyproject.toml` và khoá bằng `uv.lock`. Chỉ cài gói mà task đang làm ghi rõ và người dùng đã duyệt (danh sách theo milestone ở `ARCHITECTURE.md` mục 1); cấm cài `accelerate`, `gradio`, `flex-gemm`, hay nâng `numpy` lên `2.x`.
+8. **Quy tắc số liệu:** Không ghi con số RAM/thời gian/chất lượng vào tài liệu hay báo cáo nếu không đo thật trên M1 Pro; ước tính phải ghi chữ `ước tính`. Số đo PoC cũ: `git show a02969f:PROGRESS.md`.
 
-## 4. Git safety
-Dự án là git repository (nhánh `main`, khởi tạo 2026-11-22 theo O9). Không commit, không push, không merge, không tạo nhánh khi chưa được người dùng yêu cầu. Khi có repo: commit chỉ khi được yêu cầu; không commit `.venv/`, `graphify-out/`, dữ liệu job, ảnh golden gốc, `.env`; không bao giờ `push --force`; không `reset --hard`/`checkout .`/xoá nhánh khi chưa xác nhận; kiểm `git status` trước khi báo hoàn thành.
+---
 
-## 5. Dependency management
-Ghim phiên bản trong `pyproject.toml` (`uv`, Python 3.12). Không cài package/plugin/model nếu chưa được phép ghi trong `TASKS.md`/`PROGRESS.md`. Mỗi dependency hoặc model mới: ghi lý do, giấy phép (đọc từ nguồn gốc), kích thước ước tính và kết quả duyệt vào `PROGRESS.md`. Bỏ: `diffusers`, `accelerate`, `rawpy`. Không dùng `psd-tools`/`pytoshop`. Test chỉ `unittest` + `ruff`.
+## 2. Hardware Rules (MacBook Pro M1 Pro · 16 GB RAM)
 
-## 6. Hardware (MacBook Pro M1 Pro, RAM 16 GB)
-- **Tuyệt đối không quét/kiểm tra dung lượng SSD**: cấm `df`, `du`, `diskutil info`, `shutil.disk_usage`, `os.statvfs`, `get_storage_usage` và mọi cách tương tự. Giữ N job/cache bằng cách **đếm mục**, không đo dung lượng. Hết đĩa → bắt `OSError` errno 28.
-- Không chạy nhiều worker/model AI nặng đồng thời (INV-09); Photoshop tính là tiến trình nặng.
-- Đo bộ nhớ bằng `phys_footprint` + `torch.mps.driver_allocated_memory()` (không dùng RSS); trần worker 6 GB (có thể giảm động); tổng gồm Photoshop không vượt 16 GB.
-- Chạy lệnh > 2 phút ở chế độ nền; không để tiến trình mồ côi sau khi xong việc.
-- Ảnh lớn: tile/memmap; một bản float32 đầy đủ mỗi lúc.
+1. **CẤM QUÉT DUNG LƯỢNG SSD:** Tuyệt đối không chạy bất kỳ lệnh hoặc hàm nào kiểm tra/quét dung lượng đĩa (`df`, `du`, `diskutil info`, `shutil.disk_usage`, `os.statvfs`) trong terminal, source code, script hay unit test (`INV-09`).
+2. **Đơn worker tuần tự tuyệt đối (`INV-02`):** Tại mỗi thời điểm chỉ tối đa `1` Subprocess Worker AI được hoạt động. Tiến trình cha phải đợi worker thoát hẳn (`wait()` + xác nhận PID không còn tồn tại) trước khi gọi worker kế tiếp.
+3. **Ngân sách bộ nhớ 16 GB (`INV-03`):** Đo bộ nhớ thật qua `proc_pid_rusage(RUSAGE_INFO_V4).ri_phys_footprint` (không lấy RSS làm số chính). Đỉnh mỗi worker `≤ 9.5 GB`; chặn spawn khi `kern.memorystatus_vm_pressure_level ≥ WARN`; mọi worker đặt trần MPS trước khi nạp model; worker chỉ nhận input đã thu về cỡ mạng. BiRefNet_HR chỉ chạy `1024²` (2048² đã đo: không chạy được).
+4. **Xả sạch AI trước Photoshop (`INV-04`):** Trước khi gọi mở Adobe Photoshop 2027, bắt buộc xác nhận `0` tiến trình worker AI còn sống (RAM ứng dụng về ~200–300 MB của UI).
+5. **Không dùng `PIL.Image.open` cho ảnh > 8-bit:** Dùng `cv2.IMREAD_UNCHANGED` và `tifffile` để bảo toàn 16-bit và tránh sai lệch màu/EXIF.
 
-## 7. Công cụ
-| Công cụ | Quy định |
-|---|---|
-| **Graphify** (`~/.local/bin/graphify`) | Từ S03 khi repo lớn: `graphify explain`/`path` để định vị code đúng phạm vi thay vì quét thư mục. Không xây lại đồ thị mỗi task. Cách xây đồ thị (**CTN**) kiểm ở S03; không cài khi chưa được phép |
-| **RTK** (`/opt/homebrew/bin/rtk`) | Dùng cho lệnh CLI có output dài (ví dụ `rtk git`, `rtk read`, `rtk ls`) để giảm token. Không dùng khi cần output nguyên văn (log lỗi cần chẩn đoán, hash, số đo) |
-| **UI UX Pro Max** | Một lần ở S02-08 (và S07 nếu đổi lớn); không vi phạm `DESIGN.md` mục 9 |
-| **Agent Desktop** (`agent-desktop` 1.3.1) | Kiểm GUI thực tế trên `.app` từ S02, kịch bản UI-01…UI-14; lưu bằng chứng vào `tests/ui/` |
-| **Opus / Sonnet** | Opus: kiến trúc, thuật toán, review, quyết định PASS. Sonnet: coding chính |
+---
 
-Chỉ dùng công cụ khi có lợi ích cụ thể; không dùng cho việc đơn giản.
+## 3. Tools Rules (Chỉ dùng khi có lợi ích cụ thể)
 
-## 8. Quota và token
-- Đọc tối thiểu file cần thiết; đọc phần cần dùng (offset/limit) thay vì cả file lớn.
-- Không quét repository không có lý do; dùng Graphify/`grep` có phạm vi.
-- Không đọc lại toàn bộ tài liệu mỗi task: chỉ `CLAUDE.md` + mục liên quan trong `TASKS.md` và file được tham chiếu.
-- Không chạy công cụ hoặc kiểm thử dư thừa; chạy đúng bộ test của task + regression theo Quality Gate.
-- Gộp các lệnh độc lập vào một lượt gọi.
-- Báo cáo khi xong **ngắn gọn**: đã làm gì, test nào, kết quả, việc tiếp theo.
-- **Không hy sinh chất lượng để tiết kiệm token**: không bỏ test bắt buộc, không bỏ soi mắt (S03/S05), không bỏ đo số liệu.
+| Công cụ | Điều kiện kích hoạt | Quy định không dùng thừa |
+| :--- | :--- | :--- |
+| **Antigravity (Gemini 4)** | Toàn bộ vòng đời dự án theo bảng phân bổ model ở `GEMINI.md`. | Giao đúng cỡ model cho đúng độ khó task. |
+| **Graphify** | Từ M1 khi `src/` có ≥ 3 package liên kết. | Không quét khi chưa có mã; output `graphify-out/`. |
+| **RTK** | Tự động rút gọn output các lệnh CLI dài (test, git, lint). | Không thay thế bước kiểm tra chứng cứ xác thực của test. |
+| **UI UX Pro Max** | Chỉ ở `M1-06` và `M2-02`. | Không dùng cho task xử lý ảnh/worker. |
+| **Agent Desktop** | `M1-05` (kiểm PSD mở thật trong Photoshop) và `M3-04` (`DT-01`–`DT-05`). | Không dùng thay unit test hoặc test Qt offscreen. |
+| **Google Gemini API** | Chỉ `M0-02` (PoC) và `M3-01` (oracle hoà sáng). | Không dùng cho bước nào khác; theo mục 7. |
 
-## 9. Debugging — 3-Strike Escalation
-1. **Strike 1:** Sonnet tìm **nguyên nhân gốc** (không đoán), viết test tái hiện, sửa **tối thiểu**, chạy test.
-2. **Strike 2:** Sonnet đưa **giả thuyết khác** (khác cách sửa lần 1), test tái hiện, dùng Graphify để định vị, sửa tối thiểu, chạy test.
-3. **Strike 3:** **Opus** review kiến trúc/thuật toán và đề xuất sửa; áp dụng, chạy test.
-4. Vẫn lỗi → **dừng**, báo người dùng 2 phương án kèm bằng chứng. Không lặp lại cùng cách sửa; không "sửa" bằng cách tắt test hoặc nới ngưỡng.
-Ghi mỗi lần thử vào `PROGRESS.md` mục "Debug attempts" (giả thuyết, thay đổi, kết quả). Sau mỗi lần sửa phải chạy test liên quan.
+---
 
-## 10. Local AI
-- Mọi model chạy qua `LocalModelManager` (`ARCHITECTURE.md` mục 13); không nạp model trực tiếp từ nơi khác.
-- Thư mục model: `/Users/phuthanh/LLMLocalAI` (chỉ đọc). Chỉ thêm model mới khi được phép đúng model đó, sau khi đọc LICENSE gốc (D5).
-- Ưu tiên trọng số `.safetensors`; transformers ≥ 4.50 từ chối `.bin` khi torch < 2.6 — không tự chuyển đổi trọng số, báo và chờ duyệt. `trust_remote_code` chỉ cho thư mục cục bộ, ghi SHA-256 các file `.py` vào provenance.
-- Không tự tải model; thiếu model → ⛔ rõ lý do.
-- Semaphore=1; worker thoát hẳn (xác nhận PID) trước khi nạp model sau; giải phóng khi xong node, huỷ, hoặc đóng app (SIGTERM → 10 giây → SIGKILL).
-- Provenance ghi tên model + SHA-256 trọng số.
+## 4. Quota & Token Rules
 
-## 11. Definition of Done của một task
-Code trong phạm vi · test của task xanh · regression theo Quality Gate xanh · `ruff` sạch · tài liệu liên quan cập nhật · bằng chứng (lệnh + kết quả thật) ghi vào `PROGRESS.md` · trạng thái trong `TASKS.md` đổi sang DONE **sau** khi có bằng chứng. Mọi thiếu sót ghi thành `Open issue`, không giấu.
+1. **Đọc tối thiểu:** Định vị chính xác file/dòng cần sửa trước khi đọc; chỉ đọc đoạn liên quan của `TASKS.md` / `ARCHITECTURE.md` / file mã nguồn thay vì đọc lại toàn bộ 7 tài liệu ở mỗi task.
+2. **Không quét repo vô cớ:** Chỉ liệt kê hoặc tìm kiếm phạm vi hẹp đúng task đang làm; batch các lệnh đọc/tìm kiếm độc lập trong cùng 1 lượt.
+3. **Không chạy thừa:** Chỉ chạy bài test của task hiện tại và bài test bị ảnh hưởng; chỉ chạy full test suite ở cổng tổng kết milestone hoặc trước bàn giao cuối; không chạy lại bộ test vừa PASS nếu chưa có sửa đổi mới.
+4. **Báo cáo ngắn gọn:** Trình bày thẳng kết quả, đường dẫn file (`file://`), số liệu đo thật và trạng thái test — giữ chất lượng kỹ thuật và kiểm chứng đầy đủ, không cắt bớt verification để tiết kiệm token.
+
+---
+
+## 5. Debugging Rules (3-Strike Escalation Protocol)
+
+1. **Phân tích nguyên nhân gốc (Root-Cause Analysis):** Trước khi sửa bất kỳ lỗi nào, đọc đầy đủ thông báo lỗi, tái hiện lỗi và xác định đúng nguyên nhân gốc; nghiêm cấm sửa đoán mò hoặc vá triệu chứng.
+2. **Sửa tối thiểu & Test ngay:** Chỉ sửa phần mã tối thiểu xử lý tận gốc lỗi; chạy lại test kiểm chứng ngay sau mỗi lần sửa và cập nhật bộ đếm `Debug attempts` trong `PROGRESS.md`.
+3. **Quy tắc 3-Strike Escalation:**
+   - Lần thất bại thứ 1 & thứ 2: tự phân tích lại giả thuyết và sửa triệt để.
+   - **Ngay sau 3 lần sửa thất bại liên tiếp cho cùng một lỗi (Strike 3):** BẮT BUỘC DỪNG tự sửa tiếp, ghi rõ 3 phương án đã thử + output lỗi thật vào `PROGRESS.md`, và **Escalate lên `Gemini 4 Neon (Extra High)` hoặc `Gemini 4 Carbon (High)`** để chẩn đoán lại kiến trúc/thuật toán gốc.
+
+---
+
+## 6. Local AI Rules
+
+1. **Quản lý tập trung:** Mọi model AI cục bộ đăng ký trong `src/studio_compositor/orchestrator/model_registry.py`.
+2. **Đúng kho lưu trữ:** Toàn bộ trọng số đặt trong `/Users/phuthanh/LLMLocalAI` theo cây thư mục tại `ARCHITECTURE.md` mục 9; không tải ra `~/Downloads`, `~/.cache/huggingface` hay vào repo. Mỗi lần tải cần người dùng duyệt (tên, nguồn, dung lượng) và đọc license gốc trước.
+3. **An toàn nạp model:** `local_files_only=True`, `HF_HOME` trỏ vào vùng tạm phiên làm việc, không ghi file nào vào `/Users/phuthanh/LLMLocalAI` lúc chạy app (`INV-06`). Model đã loại (DepthPro, BiRefNet_lite, DAT-2) không được dùng lại.
+4. **Giải phóng tài nguyên bắt buộc:** Mỗi worker thoát hẳn (`exit(0)`) ngay sau khi ghi `.npy` đầu ra; tiến trình chính gọi `MemoryGovernor.shutdown_and_verify_zero()` khi đóng app hoặc trước khi mở Photoshop.
+
+---
+
+## 7. Google Gemini API Rules
+
+1. **Phạm vi:** chỉ oracle hoà sáng (P4) trong `cloud/gemini_oracle.py` / PoC `tools/poc_gemini_oracle.py`. Pixel Gemini không dùng cho chủ thể ở mặc định (`λ_sharp = 1`).
+2. **Key:** `GEMINI_API_KEY` hoặc macOS Keychain; chỉ key trả phí; cấm in/log/ghi file/commit key.
+3. **Kiểm quota & chi phí trước khi gọi:** ghi `CostLedger`; chặn khi vượt trần ngày; hộp xác nhận (chi phí ước tính + tổng hôm nay); 429 → backoff 1 lần rồi dừng; timeout 60 s.
+4. **Model & giá:** chỉ dùng tên model và bảng giá Tech Lead đã xác minh trên trang chính thức và ghi trong `TASK.md`/`config.py` (kèm ngày xác minh).
+5. **Test:** mọi test của module cloud dùng mock, không gọi mạng thật; gọi thật chỉ trong bước đo đã được người dùng duyệt số lần.
