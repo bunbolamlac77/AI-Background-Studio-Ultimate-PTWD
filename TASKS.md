@@ -71,8 +71,15 @@ Quy ước chung cho mọi task (không nhắc lại từng task): `ruff check` 
 - **Mục tiêu:** Sửa 2 lỗi của H: dải phông tối viền chạm biên khung lọt vào mask (`09601`), bóng sàn dưới đợt đôn thông ra ngoài (`09716`). Đo lỗi bằng máy (`leaks`, `leak_max_bbox`). 9 ảnh phát triển (6 chuẩn + 3 kiểm chéo cũ) + 3 ảnh kiểm chéo mới.
 - **Dependency:** M0-01H. Không tải model, không cài gói; chạy `poc_birefnet_mask.py` (không sửa) cho 3 ảnh mới.
 - **File:** `tools/poc_sam_props.py`, `tools/poc_common.py`, `tools/poc_lbm_relight.py`, `tests/unit/test_m0_01i_edge_floor.py`, `.gitignore` (`tools/m0_01i_out/`).
-- **Model:** `Gemini 4 Neon (High)` · **Trạng thái:** `TODO` (TASK.md đã viết; M0-01H lưu ở `.ai-handoff/archive/`)
+- **Model:** `Gemini 4 Neon (High)` · **Trạng thái:** `REVIEW` — chưa PASS (2026-11-26): ruff sạch, 61/61 test, Claude chạy lại `09716`/`09601` (I) và `09716` (H) trùng bit cả LBM. Lỗi I2 và sàn dưới gầm đôn 2 ảnh kiểm chéo mới đã sạch. Còn: `09601` mảng phông góc mặt bàn ~67×37 px (2K) + viền phông dọc mép trái chân bàn (~26×396, rộng 4–8 px) + phông qua lỗ khung chạm; `leaks` báo `0×0` vì chỉ đếm pixel `tex` thấp và đo sàn bằng chính luật sửa. → M0-01J. Lưu ở `.ai-handoff/archive/M0-01I_*.md`
 - **AC:** `leak_max_bbox` < 30×30 px (2K) ở 12 ảnh; `detail_loss_tex` ≤ 0,5%, `detail_loss_all` ≤ 2%, raw không tăng quá 0,3 điểm so với H; các số khác không xấu hơn H; người dùng chấm `crops.jpg`/`holdout_crops.jpg`. PASS → chốt mask đạo cụ cho M1-02, sang M0-02.
+
+### M0-01J — Mask đạo cụ: tinh chỉnh biên ở độ phân giải gốc + lỗ chạm + đo lọt độc lập (thêm 2026-11-26)
+- **Mục tiêu:** Sửa lỗi còn lại của I ở độ phân giải gốc: dải biên giáp phông chiếu màu lên đoạn phông `B` → đạo cụ `F` (bỏ viền/mảng phông `09601`), bỏ lỗ kín khớp màu phông trong vật đặc (khung chạm). Thay `leaks` bằng phép đo độc lập: `bg_resid` (màu so với phông cục bộ), `edge_offset` (so với cạnh Canny), `hole_resid`. 12 ảnh phát triển + 3 ảnh kiểm chéo mới.
+- **Dependency:** M0-01I. Không tải model, không cài gói; chạy `poc_birefnet_mask.py` (không sửa) cho 3 ảnh mới.
+- **File:** `tools/poc_sam_props.py`, `tools/poc_common.py`, `tools/poc_lbm_relight.py`, `tests/unit/test_m0_01j_band_holes.py`, `.gitignore` (`tools/m0_01j_out/`).
+- **Model:** `Gemini 4 Neon (High)` · **Trạng thái:** `TODO` (TASK.md đã viết; M0-01I lưu ở `.ai-handoff/archive/`)
+- **AC:** `resid_max_bbox` < 30×30 px (2K) và `edge_offset` p95 ≤ 2 px (2K) ở 15 ảnh; `hole_resid` = 0 ở `09648`/`09601`; `detail_loss_tex` ≤ 0,5%, `detail_loss_all` ≤ 2%, raw không tăng quá 0,3 điểm so với I; không khuyết thêm cánh sen trắng/sỏi; người dùng chấm `crops.jpg`/`holdout_crops.jpg`. PASS → chốt mask đạo cụ cho M1-02, sang M0-02.
 
 ### M0-02 — PoC oracle Gemini
 - **Mục tiêu:** So chất lượng hoà sáng/bóng/phản chiếu của Gemini với LBM trên cùng `I_pre`; đo độ trôi hình học; đo thời gian và chi phí thật.

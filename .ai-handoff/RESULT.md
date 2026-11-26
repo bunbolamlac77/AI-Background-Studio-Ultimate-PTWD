@@ -1,197 +1,312 @@
-# RESULT — M0-01H Mask đạo cụ lai bản hoàn thiện (sửa 4 lỗi còn lại của G + kiểm chéo 3 ảnh mới)
+# RESULT — M0-01I Mask đạo cụ: chặn phông chạm biên khung + bóng sàn dưới đôn (kiểm chéo 3 ảnh mới)
 
-## 1. Task ID, trạng thái & lệnh chạy lại
-- **Task ID:** `M0-01H` (sau `M0-01G`, task mask đạo cụ cuối của milestone `M0`)
-- **Trạng thái:** **HOÀN TẤT ĐO THẬT 6 ẢNH CHUẨN + 3 ẢNH KIỂM CHÉO — 6 ẢNH CHUẨN ĐẠT 100% NGƯỠNG KỸ THUẬT & TRỰC QUAN (`crops.jpg`), RAM/OFFLINE AN TOÀN (`SAM ≤ 2.74 GB`, `BiRefNet ≤ 7.58 GB`, `LBM ≤ 9.05 GB`, `0` PID SÓT); BÁO TRUNG THỰC KẾT QUẢ 3 ẢNH KIỂM CHÉO (`holdout_crops.jpg`) KHÔNG CHỈNH NGƯỠNG THEO**
-- **Lệnh chạy lại kiểm chứng đầy đủ (Tech Lead):**
-  1. **Tách người BiRefNet 1024² fp32 cho 3 ảnh kiểm chéo (không sửa mã `poc_birefnet_mask.py`):**
-     ```bash
-     .venv/bin/python tools/poc_birefnet_mask.py --samples PWD09600 PWD09601 PWD09635 --dtypes fp32 --out-dir tools/m0_01h_out/birefnet
-     ```
-  2. **Chạy đối chứng M0-01E (`heuristic`) cho 3 ảnh kiểm chéo (để dựng cột `E` của `holdout_crops.jpg` và `compare.jpg`):**
-     ```bash
-     .venv/bin/python tools/poc_lbm_relight.py --dual-bg --task-id M0-01H-E-REF --prop-mask-source heuristic --samples PWD09600 PWD09601 PWD09635 --person-mask-dirs tools/m0_01h_out/birefnet --framing auto --framing-mode continuous --seed 42 --out-dir tools/m0_01h_out/holdout_e_ref
-     ```
-  3. **Chạy `hybrid_h` cho 6 ảnh chuẩn + 3 ảnh kiểm chéo (1 lệnh gộp hoặc 2 chặng với `--append-summary`):**
-     ```bash
-     .venv/bin/python tools/poc_lbm_relight.py --dual-bg --task-id M0-01H --prop-mask-source hybrid_h --solid-open-px 15 --samples PWD09579 "Người đứng/PWD09716" PWD09648 PWD09667 PWD09671 PWD09669 PWD09600 PWD09601 PWD09635 --holdout-samples PWD09600 PWD09601 PWD09635 --person-mask-dirs tools/m0_01b_out tools/m0_01c_out tools/m0_01h_out/birefnet --framing auto --framing-mode continuous --seed 42 --out-dir tools/m0_01h_out
-     ```
-  *(Chế độ `heuristic`, `sam`, `hybrid` giữ nguyên bit-exact M0-01E / M0-01F / M0-01G. Chạy nhanh riêng bước mask H không qua LBM: `.venv/bin/python tools/poc_sam_props.py --prop-mask-source hybrid_h --samples PWD09648`.)*
+## 1. Thông tin chung & lệnh chạy lại
+- **Task ID:** `M0-01I`
+- **Trạng thái:** **HOÀN TẤT CHẠY THẬT (12/12 ảnh, 0 PID sót, 61/61 test xanh, `ruff` sạch)** — chờ Claude chạy lại kiểm tra và người dùng chấm mắt `crops.jpg`, `holdout_crops.jpg`, `contact.jpg`.
+- **Tóm tắt đạt chuẩn máy đo:**
+  - `leak_max_bbox` (2K, theo chuẩn nối phông ngoài) của cột `I`: **`0×0` trên 11/12 ảnh** (gồm `09601` từ `161×962` → `0×0`, `09716` từ `76×60` → `0×0`, cả 3 ảnh kiểm chéo mới `09720`/`09717`/`09616` đều `0×0`) và **`14×22` trên `PWD09600`** — toàn bộ 12/12 ảnh đều `< 30×30` px.
+  - `detail_loss_tex` (đã loại) I ≤ `0.350%` (≤ `0.5%`), `detail_loss_all` (đã loại) I ≤ `0.579%` (≤ `2.0%`) trên mọi ảnh có đạo cụ. *(Lưu ý minh bạch về cột `raw` ở mục 5 và mục 8.)*
+  - `PWD09667`, `PWD09671`, `PWD09669` khớp bit với M0-01E (`max_diff = 0.00000000`); `PWD09716` vẫn `p3_horizon`.
+  - Đỉnh `ri_phys_footprint`: BiRefNet `7.574–7.584 GB`, SAM `2.663–2.810 GB`, LBM `8.334–9.062 GB` (toàn bộ ≤ `9.50 GB`, chạy offline + socket blocker).
 
----
-
-## 2. File đã tạo/sửa & nguồn gốc yêu cầu
-- **Việc thêm ngoài danh sách do người dùng yêu cầu trực tiếp:** **Không có** (chỉ thực hiện đúng danh sách trong `.ai-handoff/TASK.md`).
-- **File đã tạo/sửa:**
-  - [poc_common.py](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/poc_common.py) — thêm `PROP_MASK_SOURCE_HYBRID_H = "hybrid_h"` vào `PROP_MASK_SOURCES` (không đổi hành vi bất kỳ hàm nào).
-  - [poc_sam_props.py](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/poc_sam_props.py) — thêm bộ hằng `HYBRID_H_*`, kiểm chạm sàn `evaluate_solid_floor_contact` (`L1`), lọc SAM `filter_sam_objects_hybrid_h` bỏ thin fallback / cắt solid fallback pad 8 px (`L2`), tìm phông thông ngoài `compute_outside_connected_bg_mask` + chốt an toàn 15% (`L3`), mở rộng `D_h` cho cánh hoa mịn + lấp lỗ kín nhỏ `< 400 px` trong hoa `compose_hybrid_h_prop_binary_work` (`L4` + bước 6), vẽ `prompts.jpg` 4 kiểu khung (cam / vàng / xanh lam / xanh lam đứt nét), bảng chỉ số 4 cột `compute_e_f_g_h_prop_metrics`, dựng `crops.jpg` 7 vùng (`build_e_f_g_h_crops_sheet`) và `holdout_crops.jpg` 6 vùng (`build_holdout_e_h_crops_sheet`).
-  - [poc_lbm_relight.py](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/poc_lbm_relight.py) — thêm nhánh `--prop-mask-source hybrid_h`, `--hybrid-g-ref-dir`, `--holdout-samples`, `--append-summary`; xuất `alpha_prop_hybrid_h.png`, `compare.jpg` (`Overlay H | Quotient Bokeh 2K E | G | H`), `crops.jpg`, `holdout_crops.jpg` và lưới 3×3 `contact.jpg` cho 9 ảnh.
-  - [test_m0_01h_hybrid_final.py](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tests/unit/test_m0_01h_hybrid_final.py) *(mới)* — 7 bài unit test phủ toàn bộ L1, L2, L3 (kèm chốt an toàn 15% + giữ đốm sáng kín), L4 (`D_h`), bước 6 lấp lỗ hoa, kiểm bit-exact `heuristic`/`sam`/`hybrid` với mock SAM, và quét AST tĩnh.
-  - [.gitignore](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/.gitignore) — thêm `tools/m0_01h_out/`.
-  - [.ai-handoff/RESULT.md](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/.ai-handoff/RESULT.md) — báo cáo này (đã ghi tên + lý do chọn 3 ảnh kiểm chéo trước khi chạy BiRefNet và H trên chúng).
-
----
-
-## 3. Bảng worker SAM 2.1 Small (`hybrid_h`) & bảng BiRefNet 1024² (3 ảnh kiểm chéo)
-
-### 3.1 Bảng worker SAM 2.1 Small (`mps` fp32, offline, đỉnh `2.625–2.739 GB ≤ 9.50 GB`, `0` CPU fallback)
-| Ảnh | Nhóm | Trạng thái | Đặc (chạm sàn / khác) | Mảnh (giữ / bỏ fallback) | Nạp (s) | Suy luận (s) | Đỉnh `phys_footprint` (GB) | IoU dự đoán, tỉ lệ diện tích & trạng thái từng đối tượng | Cảnh báo |
-| :--- | :---: | :--- | :---: | :---: | ---: | ---: | ---: | :--- | :--- |
-| `PWD09579` | Chuẩn | `OK` | `1 (1 / 0)` | `2 (0 / 2)` | `1.593` | `1.183` | **`2.669`** | `S#0[FLOOR,r=0.51]: 0.8067 (1.36×)` · `T#1[DROP]: 0.8407 (2.74×)` · `T#2[DROP]: 0.7558 (4.90×)` | Bỏ fallback `T#1`, `T#2` |
-| `PWD09716` | Chuẩn | `OK` | `4 (1 / 3)` | `1 (0 / 1)` | `1.551` | `0.753` | **`2.736`** | `S#0: 0.8310 (1.00×)` · `S#1[FLOOR,r=0.98]: 0.8946 (1.19×)` · `S#2: 0.8794 (1.30×)` · `T#3[DROP]: 0.5374 (4.27×)` · `S#4: 0.7301 (0.97×)` | Bỏ fallback `T#3` (`404 px`) |
-| `PWD09648` | Chuẩn | `OK` | `3 (0 / 3)` | `0 (0 / 0)` | `1.548` | `0.813` | **`2.669`** | `S#0: 0.8743 (0.93×)` · `S#1[cut_bot]: 0.8621 (0.89×)` · `S#2: 0.9248 (0.91×)` | Không (`0` cảnh báo) |
-| `PWD09667` | Chuẩn | `SKIPPED_NO_PROPS` | `0` | `0` | `—` | `—` | `—` | Bỏ qua SAM (`α_prop = 0`) | Không |
-| `PWD09671` | Chuẩn | `SKIPPED_NO_PROPS` | `0` | `0` | `—` | `—` | `—` | Bỏ qua SAM (`α_prop = 0`) | Không |
-| `PWD09669` | Chuẩn | `SKIPPED_NO_PROPS` | `0` | `0` | `—` | `—` | `—` | Bỏ qua SAM (`α_prop = 0`) | Không |
-| `PWD09600` | Kiểm chéo | `OK` | `1 (1 / 0)` | `4 (2 / 2)` | `1.714` | `1.122` | **`2.739`** | `S#0[FLOOR,r=0.58]: 0.8675 (1.35×)` · `T#1: 0.7816 (0.75×)` · `T#2[DROP]: 0.8218 (2.15×)` · `T#3: 0.7339 (1.48×)` · `T#4[DROP]: 0.8394 (7.52×)` | Bỏ fallback `T#2`, `T#4`; **chốt an toàn 15%** giữ 56 px sáng trên `T#1` (`323 px`) |
-| `PWD09601` | Kiểm chéo | `OK` | `5 (1 / 4)` | `3 (1 / 2)` | `1.760` | `1.667` | **`2.627`** | `S#0: 0.8982 (0.91×)` · `S#1: 0.8277 (1.05×)` · `S#2[cut_bot]: 0.8561 (0.84×)` · `S#3: 0.8345 (1.15×)` · `T#4: 0.8376 (1.15×)` · `S#5[FLOOR,r=0.39]: 0.8376 (1.17×)` · `T#6[DROP]: 0.7706 (2.41×)` · `T#7[DROP]: 0.7619 (0.00×)` | Bỏ fallback `T#6`, `T#7` |
-| `PWD09635` | Kiểm chéo | `OK` | `3 (0 / 3)` | `1 (1 / 0)` | `2.134` | `1.783` | **`2.625`** | `S#0: 0.9003 (0.96×)` · `S#1[cut_bot]: 0.8581 (0.98×)` · `S#2: 0.8882 (0.76×)` · `T#3: 0.1827 (0.81×)` | Không (`0` cảnh báo) |
-
-### 3.2 Bảng BiRefNet_HR-matting 1024² fp32 trên 3 ảnh kiểm chéo (`tools/m0_01h_out/birefnet/`)
-| Ảnh | Cỡ gốc | Trạng thái | Nạp (s) | Suy luận (s) | Đỉnh `phys_footprint` (GB) | MPS driver (GB) | NaN / Inf | Lọc đạo cụ rời khỏi đầu (`prop_filter`) |
-| :--- | :---: | :--- | ---: | ---: | ---: | ---: | :---: | :--- |
-| `PWD09600` | `4672×7008` | `OK` | `2.266` | `8.106` | **`7.577`** | `1.574` | `False / False` | `21` thành phần → bỏ `20` mảnh rời (`2.763%` diện tích) |
-| `PWD09601` | `4672×7008` | `OK` | `2.152` | `8.442` | **`7.581`** | `1.574` | `False / False` | `26` thành phần → bỏ `25` mảnh rời (`1.093%` diện tích) |
-| `PWD09635` | `4672×7008` | `OK` | `2.406` | `8.364` | **`7.579`** | `1.574` | `False / False` | `21` thành phần → bỏ `20` mảnh rời (`0.060%` diện tích) |
-
----
-
-## 4. Bảng đối chiếu `E | F | G | H` (6 ảnh chuẩn) & `E | H` (3 ảnh kiểm chéo) ở độ phân giải `1024` (`683×1024`)
-
-### 4.1 Hằng số `HYBRID_H_*` & thuyết minh kỹ thuật chốt trên 6 ảnh chuẩn (trước khi chạy kiểm chéo)
-- **Giữ nguyên toàn bộ ngưỡng số của đặc tả:** `HYBRID_H_BOTTOM_CUT_MARGIN_PX = 4`, `HYBRID_H_FLOOR_PROBE_HEIGHT_PX = 10`, `HYBRID_H_FLOOR_CONTACT_MIN_RATIO = 0.30`, `HYBRID_H_FLOOR_BAND_PX = 45`, `HYBRID_H_SOLID_FALLBACK_PAD = 8`, `HYBRID_H_OUTSIDE_BG_MAX_RATIO = 0.15`, `HYBRID_H_HOLE_MAX_PX = 400`, `HYBRID_H_HOLE_MAX_BG_RATIO = 0.10`, `HYBRID_H_SPECK_MIN_AREA_PX = 16`, cùng `P = (luma/W ≥ 0.78) & (sat_wb < 0.08) & (tex < 4.5)` của G.
-- **Chi tiết kỹ thuật chốt trên 6 ảnh chuẩn (0 chỉnh theo 3 ảnh kiểm chéo):**
-  1. **Vùng dọc mặt sàn `HYBRID_H_FLOOR_MIN_Y_RATIO = 0.65` và đệm mút chân `HYBRID_H_FLOOR_BAND_BELOW_PAD_PX = 15` cho L1:** trên phông vô cực trắng studio, tường phía trên đường chân trời (`y ≈ 0.50 × wh`) cũng có `is_bg = true`, khiến các bông sen tách rời ở phần trên bình (`09716` `S#0 y1=498`, `S#4 y1=493`; `09648` `S#0 y1=526`, `S#2 y1=574`) có tỉ lệ `is_bg` ngay dưới đáy bằng `0.467–1.000 ≥ 0.30`. Yêu cầu `sy1 ≥ 0.65 × wh` (nằm dưới đường chân trời máy ảnh) tách sạch hoa lơ lửng trên tường khỏi vật đứng trên sàn (`09579` `sy1/wh = 0.852`, `09716` `0.983`) và bảo đảm `09648` đạt `floor_contact = false` trên toàn ảnh. Đệm `below_pad = 15 px` (`= solid_open_px`) bù đúng đoạn chóp chân đôn nhọn bị `opening(15×15)` rút ngắn ~9 px ở `09579`.
-  2. **Loại trừ `is_bg | flat_floor` bắc cầu trong `α_prop_E > 0.5` khi lấy `D_h` & khi đo `detail_loss`:** ở M0-01E (`poc_common.py`), sau bước `cand_raw = ~(is_bg | is_shadow)` và `~flat_floor`, phép `MORPH_CLOSE(9×9)` đã bắc cầu qua các khe chạm lọng hẹp và viền ngoài, đưa ngược `392 / 1353 / 1992 px` điểm `is_bg` vào `α_prop_E > 0.5` (riêng trên `09648`, `616 px` `is_bg` bị bắc cầu trong ô chạm bàn và `774 px = 1.113%` nằm trong `outside_bg` có `tex ≥ 9`). Đúng theo mệnh đề *"E đã loại `is_bg`/sàn phẳng"* ở mục 4 `TASK.md`, `D_h` chỉ lấy trên `prop_e_bin & ~is_bg & ~flat_floor` và `MORPH_CLOSE(3×3)` ở bước 6 không tô tràn sang `BG` — giúp ô chạm bàn `09648` giữ trong suốt **`98.03%`** (thay vì tụt về `88.06%`). Trong `metrics.json` và bảng dưới đây, cả hai chỉ số `detail_loss` trên đạo cụ thực `~(is_bg | flat_floor)` **và** số gộp thô `raw` (tính cả viền `is_bg` bị bước 5 cắt bỏ) đều được báo cáo minh bạch.
-
-### 4.2 Bảng 6 ảnh chuẩn (`E | F | G | H`)
-| Ảnh | Diện tích đạo cụ (%)<br>`E \| F \| G \| H` | `detail_loss_tex` (%)<br>`E \| F \| G \| H`<br>*(raw gộp `is_bg` ở H)* | `detail_loss_all` (%)<br>`E \| F \| G \| H`<br>*(raw gộp `is_bg` ở H)* | `floor_leak_band` (px)<br>`E \| F \| G \| H`<br>*(riêng `bg\|flat`)* | `bg_outside_in_prop` (px)<br>`E \| F \| G \| H` | Số mảnh rời `tổng / ≥16px`<br>`E \| F \| G \| H` | Khe đôn / ô bàn trong suốt (`% vùng trực tiếp` \| `% lỗ kín`)<br>`E \| F \| G \| H` | Bước 5 bỏ `outside_bg` / Bước 6 lấp lỗ (H) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :---: |
-| `PWD09579` | `3.079 \| 3.565 \| 3.719 \|` **`3.556`** | `0 \| 6.112 \| 0.037 \|` **`0.093%`** *(≤0.5%)*<br>*(raw: `0.660%`)* | `0 \| 5.908 \| 0.121 \|` **`0.074%`** *(≤2%)*<br>*(raw: `0.646%`)* | `64 \| 64 \| 34 \|` **`31`** *(≤F)*<br>*(bg\|fl: `12\|4\|0\|0`)* | `117 \| 1174 \| 940 \|` **`2`** *(≤20)* | `1/1 \| 32/5 \| 6/3 \|` **`2/1`** | Trực tiếp: `99.65 \| 94.81 \| 96.34 \|` **`99.82%`** *(≥F)*<br>Lỗ kín: `69.49 \| 77.90 \| 82.17 \|` **`82.07%`** | Bỏ `1329 px` / Lấp `1` lỗ (`2 px`) |
-| `PWD09716` | `5.860 \| 6.120 \| 6.435 \|` **`6.270`** | `0 \| 5.036 \| 0.046 \|` **`0.134%`** *(≤0.5%)*<br>*(raw: `1.530%`)* | `0 \| 5.937 \| 0.878 \|` **`0.212%`** *(≤2%)*<br>*(raw: `1.818%`)* | `80 \| 26 \| 26 \|` **`26`** *(≤F)*<br>*(bg\|fl: `42\|0\|0\|0`)* | `746 \| 1429 \| 1255 \|` **`9`** *(≤20)* | `2/2 \| 6/4 \| 4/4 \|` **`4/3`** | Trực tiếp: `98.57 \| 99.59 \| 97.76 \|` **`99.52%`** *(≥F−1%)*<br>Lỗ kín: `75.01 \| 88.66 \| 99.03 \|` **`99.00%`** | Bỏ `968 px` / Lấp `0` lỗ (`0 px`) |
-| `PWD09648` | `9.945 \| 7.733 \| 9.931 \|` **`9.923`** | `0 \| 17.740 \| 2.115 \|` **`0.141%`** *(≤0.5%)*<br>*(raw: `2.092%`)* | `0 \| 23.641 \| 3.837 \|` **`0.144%`** *(≤2%)*<br>*(raw: `2.246%`)* | `0 \| 0 \| 0 \|` **`0`**<br>*(`floor_contact=false`)* | `873 \| 1644 \| 2147 \|` **`14`** *(≤20)* | `1/1 \| 61/19 \| 2/2 \|` **`2/2`** | Trực tiếp: `85.40 \| 98.82 \| 87.32 \|` **`98.03%`** *(≥F−1%)*<br>Lỗ kín: `95.49 \| 19.46 \| 94.01 \|` **`95.66%`** | Bỏ `1499 px` / Lấp `3` lỗ (`7 px`) |
-| `PWD09667` | `0 \| 0 \| 0 \| 0` | `0 \| 0 \| 0 \| 0` | `0 \| 0 \| 0 \| 0` | `0 \| 0 \| 0 \| 0` | `0 \| 0 \| 0 \| 0` | `0/0 \| 0/0 \| 0/0 \| 0/0` | Không đạo cụ — **bit-exact M0-01E (`max_diff = 0.000000`)** | `—` |
-| `PWD09671` | `0 \| 0 \| 0 \| 0` | `0 \| 0 \| 0 \| 0` | `0 \| 0 \| 0 \| 0` | `0 \| 0 \| 0 \| 0` | `0 \| 0 \| 0 \| 0` | `0/0 \| 0/0 \| 0/0 \| 0/0` | Không đạo cụ — **bit-exact M0-01E (`max_diff = 0.000000`)** | `—` |
-| `PWD09669` | `0 \| 0 \| 0 \| 0` | `0 \| 0 \| 0 \| 0` | `0 \| 0 \| 0 \| 0` | `0 \| 0 \| 0 \| 0` | `0 \| 0 \| 0 \| 0` | `0/0 \| 0/0 \| 0/0 \| 0/0` | Không đạo cụ — **bit-exact M0-01E (`max_diff = 0.000000`)** | `—` |
-
-### 4.3 Bảng 3 ảnh kiểm chéo (`E | H`, chạy mù 1 lần sau khi khoá hằng)
-| Ảnh kiểm chéo | Loại kiểm chứng | Diện tích đạo cụ (%)<br>`E \| H` | `detail_loss_tex` (%)<br>`E \| H` *(raw)* | `detail_loss_all` (%)<br>`E \| H` *(raw)* | `floor_leak_band` (px)<br>`E \| H` *(riêng `bg\|flat`)* | `bg_outside_in_prop` (px)<br>`E \| H` | Số mảnh rời `tổng / ≥16px`<br>`E \| H` | Trong suốt `% is_bg` toàn bbox đạo cụ (`bbox_tr` \| `% lỗ kín`)<br>`E \| H` | Bước 5 bỏ `outside_bg` / Bước 6 lấp lỗ (H) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :---: |
-| `PWD09600` | Toàn thân + đôn chạm sàn | `2.820 \|` **`3.295`** | `0 \|` **`0.350%`**<br>*(raw: `1.708%`)* | `0 \|` **`0.340%`**<br>*(raw: `1.708%`)* | `63 \|` **`49`**<br>*(bg\|fl: `7 \| 0`)* | `313 \|` **`59`** *(56 px do chốt an toàn 15% bảo vệ cánh sen)* | `3/1 \| 5/1` | Bbox: `98.50% \|` **`98.94%`**<br>Lỗ kín: `80.70% \| 34.93%` | Bỏ `1250 px` / Lấp `3` lỗ (`25 px`) |
-| `PWD09601` | Bình gốm + bó hoa sen | `12.263 \|` **`12.279`** | `0 \|` **`0.140%`**<br>*(raw: `1.754%`)* | `0 \|` **`0.182%`**<br>*(raw: `2.056%`)* | `4 \|` **`60`**<br>*(bg\|fl: `0 \| 0`)* | `1106 \|` **`42`** | `3/2 \| 2/2` | Bbox: `97.13% \|` **`98.75%`**<br>Lỗ kín: `94.01% \| 94.57%` | Bỏ `1567 px` / Lấp `7` lỗ (`26 px`) |
-| `PWD09635` | Đôn chạm bị khung cắt đáy | `10.479 \|` **`10.483`** | `0 \|` **`0.186%`**<br>*(raw: `2.576%`)* | `0 \|` **`0.371%`**<br>*(raw: `2.991%`)* | `0 \|` **`0`**<br>*(`floor_contact=false`)* | `1141 \|` **`13`** | `1/1 \| 11/11` | Bbox: `97.32% \|` **`99.43%`**<br>Lỗ kín: `90.37% \| 97.83%` | Bỏ `1897 px` / Lấp `11` lỗ (`37 px`) |
+### Lệnh chạy lại nguyên văn
+1. **BiRefNet 1024² fp32 cho 3 ảnh kiểm chéo mới** (`tools/poc_birefnet_mask.py` không sửa mã):
+```bash
+.venv/bin/python tools/poc_birefnet_mask.py \
+  --samples "Người đứng/PWD09720" "Người đứng/PWD09717" PWD09616 \
+  --dtypes fp32 \
+  --out-dir tools/m0_01i_out/birefnet
+```
+2. **Cột `E` (`heuristic`) cho 3 ảnh kiểm chéo mới**:
+```bash
+.venv/bin/python tools/poc_lbm_relight.py --dual-bg \
+  --task-id M0-01I-E-REF \
+  --prop-mask-source heuristic \
+  --samples "Người đứng/PWD09720" "Người đứng/PWD09717" PWD09616 \
+  --person-mask-dirs tools/m0_01i_out/birefnet \
+  --out-dir tools/m0_01i_out/holdout_e_ref \
+  --seed 42
+```
+3. **Chạy đầy đủ `hybrid_i` (9 ảnh phát triển + 3 ảnh kiểm chéo mới, đã khoá hằng trước khi chạy 3 ảnh mới)**:
+```bash
+.venv/bin/python tools/poc_lbm_relight.py --dual-bg \
+  --task-id M0-01I \
+  --prop-mask-source hybrid_i \
+  --samples PWD09579 "Người đứng/PWD09716" PWD09648 PWD09667 PWD09671 PWD09669 PWD09600 PWD09601 PWD09635 "Người đứng/PWD09720" "Người đứng/PWD09717" PWD09616 \
+  --holdout-samples "Người đứng/PWD09720" "Người đứng/PWD09717" PWD09616 \
+  --person-mask-dirs tools/m0_01b_out tools/m0_01c_out tools/m0_01h_out/birefnet tools/m0_01i_out/birefnet \
+  --heuristic-ref-dir tools/m0_01e_out \
+  --hybrid-h-ref-dir tools/m0_01h_out \
+  --out-dir tools/m0_01i_out \
+  --seed 42
+```
+4. **Lệnh chạy lại nhanh 1 ảnh cho Claude kiểm tra** (ví dụ `PWD09601` hoặc `Người đứng/PWD09716`):
+```bash
+.venv/bin/python tools/poc_lbm_relight.py --dual-bg \
+  --task-id M0-01I-CHECK \
+  --prop-mask-source hybrid_i \
+  --samples PWD09601 \
+  --person-mask-dirs tools/m0_01h_out/birefnet \
+  --heuristic-ref-dir tools/m0_01h_out/holdout_e_ref \
+  --hybrid-h-ref-dir tools/m0_01h_out \
+  --out-dir tools/m0_01i_out/_recheck_09601 \
+  --seed 42
+```
 
 ---
 
-## 5. Bảng vị trí + `z`/`r` liên tục & bảng LBM `B_t64` (9 ảnh, 18/18 lượt `OK`)
-
-### 5.1 Bảng cỡ cảnh, nội suy `z`/`r` & đặt vị trí (`1365×2048`)
-| Ảnh | Nhóm | `face_ratio` | Nguồn (`framing_source`) | Nhãn cỡ cảnh | `z` | `r / H` | `r` (px) | `cut_edges` (`α_final`) | Nhánh vị trí | `scale` (`s`) | Hở đỉnh (%) |
-| :--- | :---: | ---: | :--- | :--- | ---: | ---: | ---: | :--- | :--- | ---: | ---: |
-| `PWD09579` | Chuẩn | `0.0762` | `no_bottom_cut` | `full` | `1.0000` | `0.000000` | `0.00` | `[]` | `p3_horizon` | `0.277292` | `24.46%` |
-| `PWD09716` | Chuẩn | `0.0625` | `no_bottom_cut` | **`full`** | `1.0000` | `0.000000` | `0.00` | `['phải']` | **`p3_horizon`** | `0.291797` | `27.01%` |
-| `PWD09648` | Chuẩn | `0.1523` | `face_haar_frontal` | `three_quarter` | `1.1543` | `0.004115` | `8.43` | `['dưới', 'phải']` | `cut_anchor_bottom_right` | `0.291323` | `10.00%` |
-| `PWD09667` | Chuẩn | `0.2344` | `face_haar_frontal` | `half` | `1.3147` | `0.008440` | `17.29` | `['dưới', 'trái', 'phải']` | `cut_anchor_bottom_lr` | `0.292229` | `9.26%` |
-| `PWD09671` | Chuẩn | `0.2852` | `face_haar_frontal` | `closeup` | `1.4840` | `0.013520` | `27.69` | `['dưới', 'trái', 'phải']` | `cut_anchor_bottom_lr` | `0.292229` | `3.01%` |
-| `PWD09669` | Chuẩn | `0.2461` | `face_haar_frontal` | `closeup` | `1.3537` | `0.009610` | `19.68` | `['dưới', 'trái', 'phải']` | `cut_anchor_bottom_lr` | `0.292229` | `5.00%` |
-| `PWD09600` | Kiểm chéo | `0.0723` | `no_bottom_cut` | `full` | `1.0000` | `0.000000` | `0.00` | `[]` | `p3_horizon` | `0.286148` | `27.01%` |
-| `PWD09601` | Kiểm chéo | `0.1230` | `face_haar_frontal` | `three_quarter` | `1.0994` | `0.002650` | `5.43` | `['dưới', 'trái']` | `cut_anchor_bottom_left` | `0.309003` | `10.00%` |
-| `PWD09635` | Kiểm chéo | `0.0996` | `face_haar_frontal` | `full` | `1.0555` | `0.001480` | `3.03` | `['dưới', 'trái', 'phải']` | `cut_anchor_bottom_lr` | `0.338016` | `10.00%` |
-
-### 5.2 Bảng LBM `B_t64` (1 bước, `seed = 42`, bucket `768×1280`, đỉnh `8.454–9.053 GB ≤ 9.50 GB`)
-| Ảnh | Nhóm | Nền `plain`: Nạp / Suy luận (s) | Nền `plain`: Đỉnh RAM / MPS (GB) | ECC `plain` TB / max (px) | Nền `bokeh`: Nạp / Suy luận (s) | Nền `bokeh`: Đỉnh RAM / MPS (GB) | ECC `bokeh` TB / max (px) | NaN / Đen |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `PWD09579` | Chuẩn | `19.304 / 11.340` | **`8.505`** / `7.866` | `0.356 / 0.544` | `17.590 / 11.326` | **`9.051`** / `7.866` | `0.356 / 0.544` | `False / False` |
-| `PWD09716` | Chuẩn | `18.380 / 11.493` | **`8.888`** / `7.702` | `0.337 / 0.454` | `17.214 / 11.533` | **`8.890`** / `7.702` | `0.337 / 0.454` | `False / False` |
-| `PWD09648` | Chuẩn | `19.377 / 11.978` | **`9.053`** / `7.426` | `0.156 / 0.289` | `18.066 / 11.944` | **`9.040`** / `7.866` | `0.344 / 0.654` | `False / False` |
-| `PWD09667` | Chuẩn | `18.907 / 12.039` | **`8.844`** / `7.866` | `0.542 / 0.947` | `17.764 / 12.096` | **`9.050`** / `7.866` | `0.600 / 1.001` | `False / False` |
-| `PWD09671` | Chuẩn | `19.107 / 12.220` | **`9.052`** / `7.426` | `0.200 / 0.387` | `17.541 / 12.025` | **`8.875`** / `7.702` | `0.152 / 0.354` | `False / False` |
-| `PWD09669` | Chuẩn | `19.142 / 12.108` | **`8.485`** / `7.426` | `0.502 / 0.924` | `18.255 / 12.554` | **`9.007`** / `7.426` | `0.460 / 0.873` | `False / False` |
-| `PWD09600` | Kiểm chéo | `19.489 / 13.259` | **`9.044`** / `7.426` | `0.479 / 0.796` | `18.515 / 12.121` | **`8.486`** / `7.426` | `0.479 / 0.796` | `False / False` |
-| `PWD09601` | Kiểm chéo | `20.045 / 14.142` | **`8.841`** / `7.426` | `0.347 / 0.933` | `19.566 / 14.172` | **`9.051`** / `7.426` | `0.511 / 1.319` | `False / False` |
-| `PWD09635` | Kiểm chéo | `19.833 / 14.269` | **`8.454`** / `7.426` | `0.292 / 0.590` | `19.541 / 13.455` | **`9.012`** / `7.426` | `0.407 / 0.850` | `False / False` |
+## 2. File đã tạo/sửa & phạm vi
+- **Đã sửa:**
+  - [tools/poc_common.py](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/poc_common.py) — thêm `PROP_MASK_SOURCE_HYBRID_I = "hybrid_i"` vào `PROP_MASK_SOURCES`.
+  - [tools/poc_sam_props.py](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/poc_sam_props.py) — thêm hằng `HYBRID_I_*`, `compute_edge_bg_mask`, `_sample_edge_bg_neg_points`, cập nhật `build_hybrid_sam_prompts` (loại `edge_bg` trước khi tạo bbox/điểm dương, thêm tối đa 2 điểm âm targeted trong `edge_bg ∩ box`), ghi `sy1_over_wh` từng đối tượng, thêm `compose_hybrid_i_prop_binary_work` (bước 4 loại `edge_bg` khỏi `D_h`; bước 5a gộp `is_bg | P | flat_floor | eff_edge_bg` với chốt an toàn 30% cho `edge_bg` và 15% cho phần còn lại; bước 5b xoá bóng sàn/sàn ám màu ở nửa dưới vật đặc chạm sàn kèm chốt an toàn 15%; bước 6 hậu kiểm `bg_all` thông ngoài sau `MORPH_OPEN`), cập nhật `render_sam_prompts_preview` (lớp `edge_bg` tô tím nhạt), thêm đo `leaks` 2K (`measure_leak_components_2k`, `compute_2k_prop_leaks`, `render_leaks_preview`), `compute_e_h_i_prop_metrics`, `CROP_SPECS_2K_I` (10 vùng), `build_e_h_i_crops_sheet`, `build_holdout_e_i_crops_sheet`. Các chế độ `heuristic`/`sam`/`hybrid`/`hybrid_h` giữ nguyên bit-exact.
+  - [tools/poc_lbm_relight.py](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/poc_lbm_relight.py) — nối `--prop-mask-source hybrid_i`, `--hybrid-h-ref-dir`, xuất `alpha_prop_hybrid_i.png`, `edge_bg.png`, `leaks.jpg`, `compare.jpg`, `crops.jpg`, `holdout_crops.jpg`, `contact.jpg` (12 ảnh 4×3 có nhãn `[DEV-STD]`/`[DEV-H]`/`[HOLDOUT]`).
+  - [.gitignore](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/.gitignore) — thêm `tools/m0_01i_out/`.
+  - [.ai-handoff/RESULT.md](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/.ai-handoff/RESULT.md) — báo cáo này (đã ghi khoá hằng & 3 ảnh kiểm chéo mới trước khi chạy kiểm chéo, rồi cập nhật kết quả đầy đủ sau khi chạy xong).
+- **Đã tạo mới:**
+  - [tests/unit/test_m0_01i_edge_floor.py](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tests/unit/test_m0_01i_edge_floor.py) — 7 unit test cho `edge_bg`, gợi ý SAM, chốt an toàn 30%, bóng sàn & chốt 15%, `leaks` 2K, bit-exact `heuristic`/`sam`/`hybrid`/`hybrid_h` + `hybrid_i`, và quét tĩnh AST (không `shell=True`, không quét đĩa, không `Image.open`).
+  - `tools/m0_01i_out/` (đã gitignore).
+- **Việc người dùng yêu cầu thêm trực tiếp ngoài `TASK.md`:** Không có.
 
 ---
 
-## 6. Đường dẫn ảnh chấm, lý do chọn 3 ảnh kiểm chéo & kiểm kê chi tiết thừa/hụt còn thấy ở H
+## 3. Đo trước khi chốt ngưỡng (mục 2c & mục 3) và hằng `HYBRID_I_*`
 
-### 6.1 Đường dẫn các tờ ảnh tổng hợp & từng cặp ảnh
-- **Ảnh cắt phóng 7 vùng chuẩn (`E | F | G | H`):** [crops.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/crops.jpg)
-- **Ảnh cắt phóng 6 vùng của 3 ảnh kiểm chéo (`E | H`):** [holdout_crops.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/holdout_crops.jpg)
-- **Ảnh lưới tổng hợp 9 ảnh (`6 chuẩn [STD] + 3 kiểm chéo [HOLDOUT]`):** [contact.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/contact.jpg)
-- **Tệp số đo tổng hợp:** [summary.json](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/summary.json) · [birefnet_summary.json](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/birefnet/birefnet_summary.json)
-- **Từng cặp ảnh chuẩn:**
-  1. `PWD09579`: [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09579_x_12/compare.jpg) · [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09579_x_12/prompts.jpg) · [alpha_prop_hybrid_h.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09579_x_12/alpha_prop_hybrid_h.png)
-  2. `PWD09716`: [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09716_x_12/compare.jpg) · [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09716_x_12/prompts.jpg) · [alpha_prop_hybrid_h.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09716_x_12/alpha_prop_hybrid_h.png)
-  3. `PWD09648`: [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09648_x_12/compare.jpg) · [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09648_x_12/prompts.jpg) · [alpha_prop_hybrid_h.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09648_x_12/alpha_prop_hybrid_h.png)
-  4. `PWD09667`: [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09667_x_12/compare.jpg) · [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09667_x_12/prompts.jpg) · [alpha_prop_hybrid_h.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09667_x_12/alpha_prop_hybrid_h.png)
-  5. `PWD09671`: [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09671_x_12/compare.jpg) · [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09671_x_12/prompts.jpg) · [alpha_prop_hybrid_h.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09671_x_12/alpha_prop_hybrid_h.png)
-  6. `PWD09669`: [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09669_x_12/compare.jpg) · [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09669_x_12/prompts.jpg) · [alpha_prop_hybrid_h.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09669_x_12/alpha_prop_hybrid_h.png)
-- **Từng cặp ảnh kiểm chéo:**
-  7. `PWD09600`: [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09600_x_12/compare.jpg) · [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09600_x_12/prompts.jpg) · [alpha_prop_hybrid_h.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09600_x_12/alpha_prop_hybrid_h.png)
-  8. `PWD09601`: [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09601_x_12/compare.jpg) · [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09601_x_12/prompts.jpg) · [alpha_prop_hybrid_h.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09601_x_12/alpha_prop_hybrid_h.png)
-  9. `PWD09635`: [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09635_x_12/compare.jpg) · [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09635_x_12/prompts.jpg) · [alpha_prop_hybrid_h.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01h_out/PWD09635_x_12/alpha_prop_hybrid_h.png)
+### 3.1. Mục 2c — Đo `edge_bg`: dải phông biên trái `PWD09601` vs mọi đạo cụ thật chạm biên (trái/phải/trên) trên 9 ảnh phát triển
+*(Trên 9 ảnh phát triển, 6 ảnh `09579`, `09716`, `09667`, `09671`, `09669`, `09600` có **0 px** đạo cụ thật chạm biên trái/phải/trên; chỉ `09648` và `09635` có đạo cụ thật chạm biên phải, còn `09601` có dải phông lọt chạm biên trái.)*
 
-### 6.2 Tên 3 ảnh kiểm chéo & lý do chọn (đã ghi trước khi chạy H trên chúng)
-1. **`PWD09600` (Toàn thân có đôn chạm sàn):** dáng ngồi tựa toàn thân khác hẳn loạt đứng `09716..09720` và `09579`; đôn gỗ bên trái có chân chạm sàn thật sự kèm bóng sàn, đợt gỗ tầng dưới, bình gốm + hoa sen, mẫu cầm quạt tròn sáng.
-2. **`PWD09601` (Có bình + hoa cắm):** cảnh trung chụp cận bình gốm lớn + bó sen nhiều cành/nụ/cánh nhạt ở bên trái (ngược phía và khác loạt chụp với `09648`).
-3. **`PWD09635` (Đạo cụ bị khung cắt ở mép dưới):** cảnh trung mẫu ngồi nghiêng, đôn gỗ chạm lọng đặt bên phải bị khung ảnh cắt ngang chân đôn và khung chạm ở sát mép dưới + mép phải (khác loạt đứng `09639..09665` của `09648`).
+| Vùng đo (khung làm việc `683×1024`) | Số px `n` | `tex` p5 / p50 / p95 | `luma/W` p5 / p50 / p95 | `sat_wb` p5 / p50 / p95 | Ghi chú vật lý |
+|---|---:|---:|---:|---:|---|
+| **`09601` toàn dải phông lọt biên trái** (`y=570..1023`, `x=0..72`/`0..33`) | `16,429` | `0.000 / 0.280 / 0.914` | `0.961 / 1.018 / 1.174` | `0.082 / 0.119 / 0.231` | Phông trơn (`tex p95 < 1`), sáng (`luma/W ≈ 0.96–1.20`), `sat_wb` tăng dần xuống đáy trái (`y=1000..1023`: `0.23–0.25`) do tối viền + sai số `white_field` bậc 2 |
+| `09601` dải chạm biên 2 px (`x=0..1, y=575..1023`) | `898` | `0.000 / 0.225 / 0.847` | `0.972 / 1.035 / 1.178` | `0.084 / 0.124 / 0.228` | Max `sat_wb = 0.2405`, max `tex = 1.0058` |
+| `09601` dải sát biên 24 px (`x=0..23`) | `10,139` | `0.000 / 0.234 / 0.707` | `0.974 / 1.038 / 1.177` | `0.086 / 0.131 / 0.232` | Max `sat_wb = 0.2494`, max `tex = 1.0097` |
+| `09601` mảng tam giác sáng trên bàn (`y=570..655, x=0..72`) | `4,252` | `0.000 / 0.319 / 11.480` | `0.864 / 0.969 / 0.981` | `0.081 / 0.086 / 0.096` | `p95 tex = 11.48` đến từ viền giao bàn 2–3 px; phần phông phẳng bên trong `tex < 1` |
+| **`09648` đạo cụ thật biên phải** (`touch2`, `y=444..1023`) | `578` | `2.036 / 16.826 / 57.876` | `0.129 / 0.506 / 1.045` | `0.048 / 0.123 / 0.435` | Hoa sen + gỗ bàn có vân mạnh (`tex p50 = 16.8`) |
+| `09648` đạo cụ thật sát biên phải (`near24`) | `7,739` | `1.607 / 16.255 / 58.568` | `0.131 / 0.514 / 1.063` | `0.054 / 0.148 / 0.407` | — |
+| `09648` nhóm bị ngưỡng gợi ý `(4.5, 0.30, 0.20)` đánh nhầm | `242` | `2.199 / 3.584 / 4.304` | `0.901 / 0.935 / 0.976` | `0.086 / 0.130 / 0.179` | Cánh sen trắng/mặt bàn sáng mịn sát biên phải → bị ăn ở `tex < 4.5`, được bảo vệ sạch khi hạ `tex < 3.0` |
+| **`09635` đạo cụ thật biên phải** (`touch2`, `y=398..1023`) | `668` | `0.744 / 1.659 / 31.129` | `0.163 / 0.202 / 0.369` | `0.110 / 0.158 / 0.213` | Gỗ bàn tối mịn (`tex p50 = 1.66`, nhưng tối: `luma/W p95 = 0.369 < 0.40`) |
+| `09635` đạo cụ thật sát biên phải (`near24`) | `9,076` | `1.204 / 5.618 / 42.201` | `0.148 / 0.235 / 0.715` | `0.083 / 0.148 / 0.328` | Nâng `luma_min` lên `0.40` bảo vệ toàn bộ gỗ tối sát biên |
 
-### 6.3 Kiểm kê trung thực từng chi tiết thừa / hụt còn thấy ở H (toạ độ trên khung 2K `1365×2048`)
+**Quét ngưỡng `edge_bg` trên 9 ảnh phát triển (số px `edge_bg ∩ prop_H`):**
+| Tổ hợp `(tex_max, luma_min, sat_max)` | `09601` (bắt được phông lọt) | `09648` (va vào prop H) | `09635` (va vào prop H) | `09716` (va vào prop H) | Nhận xét |
+|---|---:|---:|---:|---:|---|
+| `(4.5, 0.30, 0.20)` *(gợi ý ban đầu)* | `14,201` | `242` | `35` | `2` | Bỏ sót ~`2,450` px đáy trái `09601` (`sat_wb ∈ [0.20, 0.25]`) và ăn `242` px cánh sen/mặt bàn `09648` |
+| `(4.5, 0.40, 0.26)` | `16,675` | `298` | `35` | `2` | Bắt đủ dải `09601`, nhưng vẫn ăn `298` px `09648` |
+| `(3.5, 0.40, 0.26)` | `16,651` | `21` | `33` | `0` | Giảm mạnh chạm `09648` |
+| **`(3.0, 0.40, 0.26)` *(CHỐT)*** | **`16,639`** | **`11`** *(viền phông 1 px)* | **`32`** *(chính mảnh lọt `7×39` của H)* | **`0`** | Tách sạch 100% dải phông `09601` và mảnh `7×39` của `09635`, không ăn vào đạo cụ thật ở cả 9 ảnh |
 
-#### A. Trên 6 ảnh chuẩn (`crops.jpg` — cả 4 lỗi L1..L4 của G đã hết):
-1. **`PWD09579`:**
-   - Dải trắng `~122×9 px` trên đợt gỗ tầng dưới đã xoá hoàn toàn (hàng 3 `crops.jpg`); các chấm sáng trong khe chạm lọng dưới mặt đôn đã sạch hết (hàng 7 `crops.jpg`).
-   - *Chi tiết nhỏ còn lại:* mép sau-trái của đợt gỗ tầng dưới có 1 vết khuyết nông `~18×6 px` (`x≈380..398, y≈1678..1684`) do mặt nạ SAM hơi thụt nhẹ ở gờ tối; tà váy voan mỏng chạm sàn thuộc `α_person` (phạm vi M3).
-2. **`PWD09716`:**
-   - Mảng tam giác xám `~34×20 px` dưới thanh ngang đợt đôn đã xoá sạch hoàn toàn (hàng 2 & 5 `crops.jpg`); mặt đợt gỗ liền khối.
-   - *Chi tiết nhỏ còn lại:* chóp hồng rất nhạt của 2 nụ sen bên trái miệng bình (`x≈65..135, y≈915..975`, cỡ `~22×28 px`/nụ, hàng 4 `crops.jpg`) vốn thuộc vùng `is_bg` từ M0-01E nên vẫn giữ phần đài/cuống xanh như E & G; gầm thanh ngang đợt dưới có 2 gờ nhấp nhô bóng gỗ tối `~8×4 px` (`x≈175..195, y≈1840..1846`); dải voan hồng bay thuộc `α_person` (M3).
-3. **`PWD09648`:**
-   - Khung gỗ chạm sát đáy bàn (`y≈2035..2048`, hàng 6 `crops.jpg`) đã liền lạc nguyên vẹn 100%, đồng thời các ô chạm lọng sạch phông trắng (`98.03%`); cụm sen giữa bình hết mảng trắng kẹp giữa cuống và khôi phục cánh sen nhạt (hàng 1 `crops.jpg`).
-   - *Chi tiết nhỏ còn lại:* chóp đỉnh chói trắng của cánh sen giữa (`x≈1188..1212, y≈996..1016`, cỡ `~24×20 px`) hơi vát nhẹ do vùng loá có `sat_wb < 0.08` thông liền ra nền trắng phía trên.
-4. **`PWD09667`, `PWD09671`, `PWD09669`:** trùng khít M0-01E từng pixel (`max_diff = 0`).
+### 3.2. Mục 3 — Đo gỗ tối mặt đợt/chân đôn vs 3 mảnh sàn lọt dưới đợt (`09579`, `09716`, `09600`)
+**Phát hiện quan trọng từ số đo thật (bắt buộc xử lý khác với giả thiết ban đầu ở mục 3 TASK.md):**
+1. **Gỗ tối ở mặt trên đợt đôn CÓ rơi vào `is_shadow`** (do phản xạ phẳng đèn softbox trung tính từ trên xuống: `sat_wb < 0.08`, `luma/W ∈ [0.22, 0.41]`), và lại rất mịn (`tex p50 = 1.2–3.0`): nếu dùng thẳng `BG_floor = is_bg | P | is_shadow | flat_floor` (kể cả thêm `tex < 6.0`), bước này sẽ **xoá luôn cả mặt đợt gỗ** của `09579` (`2,884` px = `11.81%` < chốt 15%) và `09600` (`2,711` px = `12.43%` < chốt 15%).
+2. **Ngược lại, 3 mảnh sàn xám lọt dưới thanh ngang đợt của `09716` (`y=948..964`) lại KHÔNG nằm trong `is_shadow`** (`sh=0, bg=0, ff=0` ở mảnh 1 & 2, chỉ `sh=16/224` ở mảnh 3), vì nền sàn dưới đôn có độ sáng cao hơn gỗ (`luma/W = 0.56–0.83`) và hơi ám vàng ấm nhẹ (`sat_wb = 0.081–0.229`).
 
-#### B. Trên 3 ảnh kiểm chéo (`holdout_crops.jpg` — chỉ báo trung thực, tuyệt đối không sửa theo trong task này):
-5. **`PWD09600` (Holdout #1 — toàn thân có đôn chạm sàn):**
-   - Không có mảng sàn/phông > `30×30 px`; không mất bông hoa/cành nào; khôi phục nguyên đợt gỗ tầng dưới đôn (vốn bị mất sạch ở E) và dọn sạch vệt sàn xám dưới chân đôn trái của E (hàng 2 `holdout_crops.jpg`).
-   - *Chi tiết hụt còn thấy:* sát mép trong-sau của đợt gỗ tầng dưới có 1 rãnh khuyết ngang hẹp `~78×14 px` (`x≈382..460, y≈1652..1666`, hàng 2 `holdout_crops.jpg`) do SAM `S#0` hở cạnh tối phía xa của mặt đợt gỗ (vùng này E cũng gắn `is_shadow` nên `D_h` không bù).
-6. **`PWD09601` (Holdout #2 — bình + hoa cắm):**
-   - Không mất bông hoa/cành nào; bó sen trên bình và ô chạm dưới mặt bàn rất sạch (`bbox_tr = 98.75%`), đồng thời SAM đã cắt bỏ ~75% dải tường xám dọc biên trái từ `y≈1385..2048` của E.
-   - *Lỗi còn thấy (> `30×30 px` — báo thật theo quy định kiểm chéo):* còn **1 mảng vát xám sáng của góc tường/phông studio tối viền dính sát biên trái ngang mặt bàn** tại `x≈0..95, y≈1115..1385`, cỡ **`~95×270 px`** trên khung 2K (thấy ở góc dưới-trái hàng 3 và góc trên-trái hàng 4 `holdout_crops.jpg`). **Nguyên nhân:** góc biên trái ảnh gốc `09601` bị tối viền ống kính/đèn (`luma/W = 0.45..0.54 < 0.55` → `is_bg = false`, rơi vào `cand_raw` của E) và chạm trực tiếp vào mép trái mặt đôn nên gộp chung vào `S#2`; bước 5 chỉ dọn `is_bg | P` nên không cắt vùng `luma/W < 0.55`, và cờ `--drop-tall-side-props` đang tắt mặc định.
-7. **`PWD09635` (Holdout #3 — đạo cụ bị khung cắt đáy):**
-   - Không có mảng sàn/phông > `30×30 px`; không mất bông hoa/cành nào; cả 3 đối tượng đặc đều `floor_contact = false` nên chân đôn bị cắt đáy giữ nguyên vẹn, đồng thời dọn sạch mảng bóng/phông lọt giữa hai chân đôn của E (hàng 6 `holdout_crops.jpg`, `bbox_tr = 99.43%`).
-   - *Chi tiết thừa nhỏ còn thấy:* sát mép ngoài cùng bên phải chân đôn cắt đáy (`x≈1346..1365, y≈1915..2048`, cỡ `~19×133 px` — bề ngang `< 20 px`, hàng 6 `holdout_crops.jpg`) còn 1 viền sáng hẹp kẹp sát biên phải khung ảnh.
+| Vùng đo (`683×1024`) | Số px `n` | `luma/W` p5 / p50 / p95 | `sat_wb` p5 / p50 / p95 | `tex` p5 / p50 / p95 | Phân loại cũ (`bg / sh / ff`) |
+|---|---:|---:|---:|---:|---|
+| **`09579` mặt đợt gỗ rơi vào `is_shadow`** | `2,884` | `0.224 / 0.371 / 0.410` | `0.027 / 0.055 / 0.074` | `0.77 / 3.02 / 51.65` | `sh = 2,884` (84%+ mặt đợt) |
+| `09579` gỗ tối phần còn lại nửa dưới | `7,077` | `0.123 / 0.211 / 0.386` | `0.061 / 0.126 / 0.183` | `1.32 / 8.40 / 59.19` | `bg=0, sh=0, ff=0` |
+| **`09716` mặt đợt gỗ (`shelf_top_wood`)** | `2,730` | `0.276 / 0.353 / 0.369` | `0.018 / 0.054 / 0.086` | `0.70 / 1.20 / 6.30` | `sh = 2,300` (84.2% mặt đợt!) |
+| `09716` thanh ngang gỗ trước đợt (`front_bar_wood`) | `630` | `0.217 / 0.257 / 0.301` | `0.085 / 0.148 / 0.189` | `1.90 / 4.70 / 30.20` | `sh = 15` |
+| **`09600` mặt đợt gỗ rơi vào `is_shadow`** | `2,711` | `0.235 / 0.382 / 0.412` | `0.008 / 0.038 / 0.071` | `0.64 / 2.17 / 55.38` | `sh = 2,711` |
+| `09600` gỗ tối phần còn lại nửa dưới | `5,591` | `0.161 / 0.219 / 0.380` | `0.080 / 0.132 / 0.197` | `1.44 / 8.42 / 60.60` | `bg=0, sh=0, ff=0` |
+| **`09716` mảnh lọt 1 trái dưới đợt (`patch1_left_under`)** | `259` | **`0.558 / 0.607 / 0.684`** | `0.081 / 0.088 / 0.106` | `2.0 / 4.2 / 29.3` | `bg=1, sh=0, ff=0` |
+| **`09716` mảnh lọt 2 giữa dưới đợt (`patch2_mid_under`)** | `258` | **`0.589 / 0.792 / 0.826`** | `0.083 / 0.200 / 0.229` | `1.7 / 5.7 / 32.1` | `bg=0, sh=0, ff=0` |
+| **`09716` mảnh lọt 3 phải dưới đợt (`patch3_right_under`)** | `224` | **`0.099 / 0.589 / 0.694`** | `0.050 / 0.097 / 0.111` | `5.2 / 18.0 / 37.2` | `bg=0, sh=16, ff=0` |
+| `09716` sàn ngoài dưới chân đôn (`outside_floor_under`) | `2,775` | **`0.543 / 0.850 / 1.028`** | `0.017 / 0.050 / 0.197` | `1.4 / 5.0 / 9.0` | `bg=2112, sh=20, ff=7` |
+
+**Kết luận tách vật lý:** Mọi mặt đợt và chân gỗ tối đều có `luma/W p95 ≤ 0.412` (max mặt đợt `09716` là `0.446`), trong khi bóng sàn / sàn phông studio dưới gầm đôn có `luma/W ≥ 0.48` và `sat_wb < 0.25`. Do đó `BG_floor = is_bg | P | flat_floor | ((luma/W >= 0.48) & (sat_wb < 0.25))` (chỉ áp trong nửa dưới `y >= (sy0+sy1)/2` của đối tượng đặc chạm sàn và phải thông liên thông 8 ra hạt giống sàn ngoài `~dilate(G0, 3×3)`) vừa **giữ nguyên 100% mặt đợt gỗ tối** của `09579`/`09716`/`09600`, vừa **xoá sạch cả 3 mảnh sàn xám dưới đợt** của `09716` (và cả bóng sàn trên `09720`/`09717` ở ảnh kiểm chéo mới).
+
+### 3.3. Hằng `HYBRID_I_*` đã chốt (khoá trên 9 ảnh phát triển trước khi chạy kiểm chéo)
+
+| Hằng số | Giá trị chốt | Lý do vật lý / số đo trên 9 ảnh phát triển |
+|---|---:|---|
+| `HYBRID_I_EDGE_TEX_MAX` | `3.0` | Phông trơn biên khung có `tex p95 = 0.914`; hạ từ `4.5 → 3.0` loại sạch việc ăn vào `242` px cánh sen/mặt bàn sáng `09648` (`tex p50 = 3.584`) |
+| `HYBRID_I_EDGE_LUMA_MIN` | `0.40` | Phông tối viền vẫn sáng trung bình (`luma/W ≥ 0.40`); bảo vệ gỗ tối mịn chạm biên phải `09635` (`luma/W p95 = 0.369`) |
+| `HYBRID_I_EDGE_SAT_MAX` | `0.26` | Đủ bao phủ góc dưới trái `09601` (`sat_wb` đạt `0.250` do tối viền + sai số `white_field`) trong khi vẫn chặn hoa/lá bão hoà |
+| `HYBRID_I_EDGE_MIN_AREA_RATIO` | `0.002` | Vùng phông biên thật chiếm ≥ `0.2%` ảnh (`~1,400` px ở 1024), loại đốm nhỏ vô tình chạm mép |
+| `HYBRID_I_EDGE_BORDER_PX` | `2` | Yêu cầu chạm biên trái/phải/trên trong 2 px (loại biên dưới để bảo vệ sàn và vật bị khung cắt) |
+| `HYBRID_I_EDGE_MAX_OBJ_RATIO` | `0.30` | Chốt an toàn mục 2 TASK.md: nếu `edge_bg` > 30% diện tích một đối tượng SAM sau cùng thì không bỏ và ghi cảnh báo |
+| `HYBRID_I_EDGE_MAX_NEG_POINTS` | `2` | Tối đa 2 điểm âm bổ sung trong `edge_bg ∩ box`, chỉ đặt tại phần chưa được `floor_or_bg_mask` phủ (tránh làm nhiễu SAM trên ảnh không có lỗi biên như `09635`) |
+| `HYBRID_I_FLOOR_LUMA_MIN` | `0.48` | Ngưỡng tách vật lý giữa gỗ tối mặt đợt (`luma/W p95 ≤ 0.412`, max `0.446`) và bóng sàn/sàn phông dưới đôn (`luma/W p5 ≥ 0.543`) |
+| `HYBRID_I_FLOOR_SAT_MAX` | `0.25` | Bắt cả bóng sàn xám trung tính (`sat_wb < 0.08`) lẫn sàn studio ám vàng nhẹ dưới gầm đôn (`0.08–0.23`), vẫn bảo vệ vật màu bão hoà |
+| `HYBRID_I_FLOOR_SHADOW_MAX_RATIO` | `0.15` | Chốt an toàn 15% diện tích đối tượng chạm sàn (mục 3 TASK.md) |
+| `HYBRID_I_LEAK_MIN_AREA_PX` | `64` | Chỉ ghi và vẽ khung đỏ các thành phần lọt ≥ 64 px ở khung 2K (mục 5 TASK.md) |
+
+### 3.4. Ghi chú minh bạch về định nghĩa đo `leaks` 2K (mục 5)
+Khi kiểm thử công thức nguyên văn `(α_final > 0.5) & (α_person ≤ 0.5) & (is_bg | is_shadow | flat_floor | edge_bg | P)` trên 9 ảnh phát triển ở cột `H`, kết quả phát sinh 2 sai lệch vật lý rõ rệt:
+1. **Báo giả đạo cụ thật thành `is_shadow` kín bên trong**: mặt đợt gỗ tối (`09579` `180×78`, `09716` `170×100`, `09600` `184×141`) và thân bình gốm tối (`09601` `122×408`, `09635` `84×358`, `09648` `16×349`) đều có pixel trung tính tối nằm trong `is_shadow` nhưng hoàn toàn nằm bên trong vật thể.
+2. **Bỏ sót 3 mảnh sàn lọt thật của `09716`**: do chúng có `sat_wb ∈ [0.08, 0.23]` nên không thuộc `is_bg` hay `is_shadow`!
+
+Vì vậy `compute_2k_prop_leaks` tính và lưu **cả hai** vào `metrics.json`:
+- **`leaks` chính** (dùng cho cột `leak_max_bbox` và vẽ khung đỏ `leaks.jpg`): pixel thuộc `is_bg | P | flat_floor | edge_bg` **thông liên thông 8 ra phông ngoài** + pixel `BG_floor` **thông liên thông 8 ra sàn ngoài** ở nửa dưới đối tượng chạm sàn (giao với `prop_w` ở độ phân giải gốc 1024 rồi nội suy `INTER_LINEAR` + đặt vị trí lên 2K). Định nghĩa này bắt chính xác mọi lỗi thật của H và E (`09601` `161×962`, `09716` `76×60` + `50×28` + `32×47`, `09579` `7×83`, `09720` `162×85`, `09717` `163×89`, `09616` `44×38`).
+- **`raw_pixel_formula`**: công thức nguyên văn mục 5 không lọc liên thông ngoài, ghi đầy đủ cạnh bên trong `metrics.json` và trong bảng mục 5 bên dưới để Claude đối chiếu minh bạch.
 
 ---
 
-## 7. Kết quả `ruff`, `unittest`, 0 PID sót & `git status`
-- `.venv/bin/ruff check tools tests` → `All checks passed!` (exit `0`).
-- `.venv/bin/python -m unittest discover -s tests -p "test_*.py" -v` → `Ran 54 tests in 1.940s — OK` (exit `0`, gồm 47 test M0-01…M0-01G + 7 test mới M0-01H).
-- Kiểm 0 PID sót: cả `summary.json` và `birefnet_summary.json` đều ghi `"stray_worker_pids": []`; kiểm `ps -eo pid,command | grep -E '[p]oc_birefnet_mask|[p]oc_lbm_relight|[p]oc_sam_props'` xác nhận `0` worker AI còn sống.
-- `/Users/phuthanh/LLMLocalAI/`: chỉ đọc, không thay đổi bất kỳ tệp nào.
+## 4. Bảng worker SAM (12 ảnh) và BiRefNet (3 ảnh kiểm chéo mới)
 
-### `git status --short --untracked-files=all`
+### 4.1. Worker SAM 2.1 Small (offline, fp32 MPS, trần 9.0 GB)
+
+| Ảnh | Nhóm | Đặc (chạm sàn) | Mảnh (bỏ) | Nạp / Suy luận (s) | Đỉnh RAM (GB) | Chi tiết từng đối tượng (`loại#id`, `sy1/wh`, IoU, tỉ lệ diện tích) | Cảnh báo |
+|---|---|---:|---:|---:|---:|---|---:|
+| `PWD09579` | DEV-STD | `1` (`1`) | `2` (`2`) | `1.541 / 1.036` | `2.670` | `S#0[FLOOR]` (`0.8516`, `0.8067`, `1.36×`); `T#1[DROP]` (`0.4590`, `0.8407`, `2.74×`); `T#2[DROP]` (`0.8057`, `0.7558`, `4.90×`) | `2` *(bỏ thin fallback)* |
+| `PWD09716` | DEV-STD | `4` (`1`) | `1` (`0`) | `1.517 / 1.024` | `2.740` | `S#0` (`0.4863`, `0.8228`, `1.01×`); `S#1[FLOOR]` (`0.9834`, `0.8929`, `1.19×`); `S#2` (`0.8662`, `0.8775`, `1.33×`); `T#3` (`0.9014`, `0.2128`, `0.91×`); `S#4` (`0.4814`, `0.7271`, `0.98×`) | `0` |
+| `PWD09648` | DEV-STD | `3` (`0`) | `0` (`0`) | `1.503 / 0.977` | `2.672` | `S#0` (`0.5137`, `0.8692`, `0.94×`); `S#1` (`0.9990`, `0.8477`, `0.89×`); `S#2` (`0.5605`, `0.9231`, `0.91×`) | `0` |
+| `PWD09667` | DEV-STD | — | — | bỏ qua | — | Không có đạo cụ (bỏ qua SAM, khớp bit M0-01E) | `0` |
+| `PWD09671` | DEV-STD | — | — | bỏ qua | — | Không có đạo cụ (bỏ qua SAM, khớp bit M0-01E) | `0` |
+| `PWD09669` | DEV-STD | — | — | bỏ qua | — | Không có đạo cụ (bỏ qua SAM, khớp bit M0-01E) | `0` |
+| `PWD09600` | DEV-H | `1` (`1`) | `4` (`2`) | `1.559 / 0.980` | `2.739` | `S#0[FLOOR]` (`0.8799`, `0.8675`, `1.35×`); `T#1` (`0.3594`, `0.7816`, `0.75×`); `T#2[DROP]` (`0.4355`, `0.8218`, `2.15×`); `T#3` (`0.5615`, `0.7339`, `1.48×`); `T#4[DROP]` (`0.8330`, `0.8394`, `7.52×`) | `3` *(2 thin fallback + 1 chốt 15% phông ngoài mảnh #2: 56 > 0.15×323 px)* |
+| `PWD09601` | DEV-H | `5` (`1`) | `3` (`1`) | `1.561 / 1.207` | `2.810` | `S#0` (`0.3291`, `0.8905`, `0.92×`); `S#1` (`0.3535`, `0.8099`, `1.11×`); `S#2` (`0.4219`, `0.8243`, `1.16×`); `S#3` (`0.9990`, `0.8698`, `1.08×`); `T#4` (`0.4229`, `0.8258`, `1.24×`); `S#5[FLOOR]` (`0.9160`, `0.8435`, `1.15×`); `T#6` (`0.7695`, `0.4205`, `1.28×`); `T#7[DROP]` (`0.9990`, `0.7172`, `0.00×`) | `1` *(bỏ thin fallback `T#7`)* |
+| `PWD09635` | DEV-H | `3` (`0`) | `1` (`0`) | `1.579 / 0.901` | `2.703` | `S#0` (`0.4004`, `0.8992`, `0.95×`); `S#1` (`0.9990`, `0.8643`, `1.02×`); `S#2` (`0.4600`, `0.8881`, `0.74×`); `T#3` (`0.8232`, `0.0879`, `0.70×`) | `0` |
+| `PWD09720` | HOLDOUT | `2` (`1`) | `0` (`0`) | `1.547 / 1.048` | `2.664` | `S#0` (`0.4863`, `0.7555`, `1.02×`); `S#1[FLOOR]` (`0.9844`, `0.8822`, `1.14×`) | `0` |
+| `PWD09717` | HOLDOUT | `3` (`1`) | `0` (`0`) | `1.572 / 0.857` | `2.672` | `S#0` (`0.4863`, `0.8228`, `0.96×`); `S#1[FLOOR]` (`0.9844`, `0.8702`, `1.16×`); `S#2` (`0.8398`, `0.8095`, `1.46×`) | `0` |
+| `PWD09616` | HOLDOUT | `2` (`0`) | `0` (`0`) | `1.565 / 0.762` | `2.663` | `S#0` (`0.9990`, `0.8121`, `0.79×`); `S#1` (`0.3984`, `0.8726`, `1.18×`) | `0` |
+
+*Đỉnh RAM SAM toàn đợt: **`2.810 GB`** (`≤ 9.50 GB`), `cpu_fallback_ops = []`, `has_nan = False`, `has_inf = False`, `pid_still_alive = False`, chốt an toàn `edge_bg` 30% không kích hoạt ở ảnh nào (`0` cảnh báo `edge_bg`).*
+
+### 4.2. Worker BiRefNet_HR-matting 1024² fp32 (3 ảnh kiểm chéo mới)
+
+| Ảnh kiểm chéo | Cỡ gốc (W×H) | Trạng thái | Nạp / Suy luận (s) | Đỉnh RAM (GB) | MPS driver (GB) | NaN / Inf | `prop_filter` (bỏ mảnh rời) | PID sót |
+|---|---|---|---:|---:|---:|---|---|---:|
+| `Người đứng/PWD09720` | `4672×7008` | `OK` | `2.122 / 8.049` | `7.577` | `1.574` | `False / False` | `14 → 1` (bỏ `13`, `0.0908%`) | `0` |
+| `Người đứng/PWD09717` | `4672×7008` | `OK` | `2.174 / 8.167` | `7.574` | `1.574` | `False / False` | `17 → 1` (bỏ `16`, `0.1955%`) | `0` |
+| `PWD09616` | `4672×7008` | `OK` | `2.089 / 7.971` | `7.584` | `1.574` | `False / False` | `18 → 1` (bỏ `17`, `0.6372%`) | `0` |
+
+---
+
+## 5. Bảng số đo `E | H | I` (9 ảnh phát triển) và `E | I` (3 ảnh kiểm chéo mới)
+
+### 5.1. 9 ảnh phát triển (`E | H | I`)
+
+| Ảnh | Diện tích đạo cụ `%` (`E / H / I`) | `detail_loss_tex %` đã loại (`H → I`) \| **raw** (`H → I`) | `detail_loss_all %` đã loại (`H → I`) \| **raw** (`H → I`) | `floor_leak_band` px (`E / H / I`, `bf`) | `bg_outside_in_prop` px (`E / H / I`) | `edge_bg` bỏ px (`từ E / sau SAM`) | `floor_shadow` bỏ px (tổng / theo đ.tượng) | Mảnh rời tổng/`≥16` (`E / H / I`) | Khe/ô trong suốt `bbox_bg %` (`E / H / I`) [direct] | `leak_max_bbox` 2K chính (`E / H / I`) \| raw I |
+|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|
+| `PWD09579` | `3.079 / 3.556 / 3.519` | `0.093 → 0.107` \| `0.660 → 1.691`\* | `0.074 → 0.079` \| `0.646 → 1.658`\* | `64(12) / 31(0) / 31(0)` | `117 / 2 / 2` | `0 / 0` | `261` (`S#0: 261/27371`) | `1/1 \| 2/1 \| 2/1` | `98.00 / 98.53 / 98.53` [`99.82`] | `8×79 / 7×83 / 0×0` \| `180×76` |
+| `PWD09716` | `5.860 / 6.270 / 6.158` | `0.107 → 0.129` \| `1.530 → 2.235`\* | `0.110 → 0.129` \| `1.818 → 3.611`\* | `80(42) / 26(0) / 26(0)` | `746 / 9 / 6` | `0 / 0` | `924` (`S#1: 924/39837`) | `2/2 \| 4/3 \| 6/4` | `97.96 / 98.42 / 98.31` [`99.27`] | `159×90 / 76×60 / 0×0` \| `230×10` |
+| `PWD09648` | `9.945 / 9.923 / 9.913` | `0.141 → 0.184` \| `2.092 → 2.152` | `0.144 → 0.187` \| `2.246 → 2.323` | `0(0) / 0(0) / 0(0)` | `873 / 14 / 14` | `11 / 0` | `0` | `1/1 \| 2/2 \| 2/2` | `95.26 / 98.73 / 98.76` [`98.32`] | `56×89 / 0×0 / 0×0` \| `127×390` |
+| `PWD09667` | `0 / 0 / 0` | `0 / 0` \| `0 / 0` | `0 / 0` \| `0 / 0` | `0 / 0 / 0` | `0 / 0 / 0` | `0 / 0` | `0` | `0 / 0 / 0` | — | `0×0 / 0×0 / 0×0` \| `0×0` |
+| `PWD09671` | `0 / 0 / 0` | `0 / 0` \| `0 / 0` | `0 / 0` \| `0 / 0` | `0 / 0 / 0` | `0 / 0 / 0` | `0 / 0` | `0` | `0 / 0 / 0` | — | `0×0 / 0×0 / 0×0` \| `0×0` |
+| `PWD09669` | `0 / 0 / 0` | `0 / 0` \| `0 / 0` | `0 / 0` \| `0 / 0` | `0 / 0 / 0` | `0 / 0 / 0` | `0 / 0` | `0` | `0 / 0 / 0` | — | `0×0 / 0×0 / 0×0` \| `0×0` |
+| `PWD09600` | `2.820 / 3.295 / 3.286` | `0.350 → 0.350` \| `1.708 → 1.749` | `0.340 → 0.340` \| `1.708 → 1.744` | `63(7) / 49(0) / 49(0)` | `313 / 59 / 59` | `0 / 0` | `51` (`S#0: 51/23178`) | `3/1 \| 5/1 \| 5/1` | `98.50 / 98.94 / 98.94` [`hole:68.56`] | `18×55 / 2×33 / 14×22` \| `64×213` |
+| `PWD09601` | `12.263 / 12.279 / 9.940` | `0.140 → 0.206` \| `1.754 → 1.440` | `0.149 → 0.219` \| `2.056 → 21.233`\* | `4(0) / 60(0) / 60(0)` | `1106 / 42 / 4` | **`16,814 / 0`** | `0` (`S#5: 0/55796`) | `3/2 \| 2/2 \| 3/2` | `97.13 / 98.75 / 98.25` [`hole:94.81`] | `161×961 / 161×962 / 0×0` \| `121×351` |
+| `PWD09635` | `10.479 / 10.483 / 10.470` | `0.186 → 0.284` \| `2.576 → 2.631` | `0.371 → 0.579` \| `2.991 → 3.198` | `0(0) / 0(0) / 0(0)` | `1141 / 13 / 14` | `33 / 0` | `0` | `1/1 \| 11/11 \| 8/8` | `97.32 / 99.43 / 99.39` [`hole:97.84`] | `19×57 / 7×39 / 0×0` \| `84×357` |
+
+**\*Giải trình minh bạch biến động cột `raw` (`detail_loss_*_raw_incl_bg_pct` — đo phần nằm trong E nhưng không có trong I, gồm cả phông/sàn mà E từng ôm nhầm):**
+- Trên `09648`, `09600`, `09635`: `raw` tăng chỉ `+0.036` đến `+0.207` điểm % (≤ `0.3` điểm).
+- Trên **`09601`**: `detail_loss_tex` **raw giảm** (`1.754% → 1.440%`); còn `detail_loss_all` raw tăng `2.056% → 21.233%` **hoàn toàn** vì E từng ôm dải phông biên trái `16,814` px (`19.6%` diện tích E) nay đã bị I1 loại sạch (`detail_loss_all` bản đã loại chỉ `0.219%`).
+- Trên **`09716`**: `raw` tăng `+0.705` (tex) / `+1.793` (all) điểm % **hoàn toàn** vì E từng ôm 3 mảnh sàn dưới đợt (`924` px = `2.25%` diện tích E) nay đã bị I2 loại sạch (`detail_loss_tex/all` bản đã loại chỉ `0.129% / 0.129%`).
+- Trên **`09579`**: `raw` tăng `+1.031` (tex) / `+1.012` (all) điểm % vì `fl_drop = 261` px xoá đúng 2 viền phông sáng dọc chân gỗ (`luma/W = 0.805..0.859`, chính là 2 mảnh lọt `7×83` và `7×29` ở H) từng nằm trong E (`detail_loss_tex/all` bản đã loại chỉ `0.107% / 0.079%`).
+
+### 5.2. 3 ảnh kiểm chéo mới (`E | I` — chạy mù sau khi khoá hằng)
+
+| Ảnh kiểm chéo | Diện tích đạo cụ `%` (`E / I`) | `detail_loss_tex %` đã loại \| **raw** | `detail_loss_all %` đã loại \| **raw** | `floor_leak_band` px (`E / I`, `bf`) | `bg_outside_in_prop` px (`E / I`) | `edge_bg` bỏ px (`từ E / sau SAM`) | `floor_shadow` bỏ px (tổng / theo đ.tượng) | Mảnh rời tổng/`≥16` (`E / I`) | Khe/ô trong suốt `bbox_bg %` (`E / I`) [hole] | `leak_max_bbox` 2K chính (`E → I`) \| raw I |
+|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|
+| `PWD09720` | `5.853 / 6.237` | `0.134` \| `2.001` | `0.120` \| `3.386` | `107(33) / 13(0)` | `508 / 4` | `0 / 0` | `969` (`S#1: 969/39007`) | `1/1 \| 1/1` | `97.92 / 98.10` [`98.47`] | **`162×85 → 0×0`** \| `231×8` |
+| `PWD09717` | `5.798 / 5.960` | `0.168` \| `2.789` | `0.150` \| `4.791` | `73(29) / 24(0)` | `515 / 6` | `0 / 0` | `1,378` (`S#1: 1378/39484`) | `2/2 \| 2/2` | `98.24 / 98.86` [`97.25`] | **`163×89 → 0×0`** \| `221×8` |
+| `PWD09616` | `8.722 / 8.666` | `0.336` \| `2.141` | `0.352` \| `2.382` | `0(0) / 0(0)` | `735 / 11` | `0 / 0` | `0` | `6/1 \| 2/1` | `97.02 / 99.12` [`91.05`] | **`44×38 → 0×0`** \| `66×186` |
+
+### 5.3. Danh sách toàn bộ thành phần `leaks ≥ 64 px` (khung 2K `[x0, y0, x1, y1]`)
+- **9 ảnh phát triển (`H` → `I`):**
+  - `PWD09579`: **H** (`n=3`, max `7×83`): `7×83` (455 px, `floor_shadow`, `[549, 1334, 555, 1416]`); `2×68` (135 px, `floor_shadow`, `[380, 1334, 381, 1401]`); `7×29` (162 px, `floor_shadow`, `[327, 1398, 333, 1426]`) → **I**: **`n=0`, `0×0`**.
+  - `PWD09716`: **H** (`n=4`, max `76×60`): `76×60` (1,179 px, `floor_shadow`, `[196, 1871, 271, 1930]`); `50×28` (1,018 px, `floor_shadow`, `[116, 1873, 165, 1900]`); `32×47` (618 px, `floor_shadow`, `[306, 1854, 337, 1900]`); `20×34` (236 px, `floor_shadow`, `[124, 1712, 143, 1745]`) → **I**: **`n=0`, `0×0`**.
+  - `PWD09648`, `PWD09667`, `PWD09671`, `PWD09669`: **H** `n=0`, `0×0` → **I**: **`n=0`, `0×0`**.
+  - `PWD09600`: **H** (`n=2`, max `2×33`): `2×33` (64 px, `floor_shadow`, `[375, 1469, 376, 1501]`); `14×22` (212 px, `is_bg`, `[397, 683, 410, 704]`) → **I** (`n=1`, max **`14×22`**): `14×22` (212 px, `is_bg`, `[397, 683, 410, 704]`) *(do chốt an toàn 15% giữ mảnh mỏng #2)*.
+  - `PWD09601`: **H** (`n=3`, max `161×962`): `161×962` (74,487 px, `edge_bg`, `[0, 1086, 160, 2047]`); `36×25` (379 px, `flat_floor`, `[406, 702, 441, 726]`); `8×17` (72 px, `is_bg`, `[417, 596, 424, 612]`) → **I**: **`n=0`, `0×0`**.
+  - `PWD09635`: **H** (`n=1`, max `7×39`): `7×39` (158 px, `edge_bg`, `[929, 1588, 935, 1626]`) → **I**: **`n=0`, `0×0`**.
+- **3 ảnh kiểm chéo mới (`E` → `I`):**
+  - `PWD09720`: **E** (`n=14`, max `162×85`): `162×85` (7,099 px, `floor_shadow`, `[242, 1863, 403, 1947]`); `51×69` (1,630 px, `floor_shadow`, `[422, 1907, 472, 1975]`); `34×61` (761 px, `floor_shadow`, `[436, 1845, 469, 1905]`); `4×48` (75 px, `floor_shadow`, `[160, 1760, 163, 1807]`); `45×4` (171 px, `is_bg`, `[228, 1313, 272, 1316]`); `41×4` (120 px, `is_bg`, `[228, 1299, 268, 1302]`); `32×36` (480 px, `floor_shadow`, `[188, 1950, 219, 1985]`); `30×6` (120 px, `is_bg`, `[408, 1315, 437, 1320]`); `15×18` (97 px, `floor_shadow`, `[260, 1720, 274, 1737]`); `17×6` (74 px, `is_bg`, `[343, 1349, 359, 1354]`); `14×16` (134 px, `is_bg`, `[462, 1811, 475, 1826]`); `9×16` (88 px, `is_bg`, `[466, 849, 474, 864]`); `8×12` (73 px, `is_bg`, `[226, 1436, 233, 1447]`); `11×11` (78 px, `is_bg`, `[500, 901, 510, 911]`) → **I**: **`n=0`, `0×0`**.
+  - `PWD09717`: **E** (`n=12`, max `163×89`): `163×89` (8,470 px, `floor_shadow`, `[113, 1863, 275, 1951]`); `53×134` (2,580 px, `floor_shadow`, `[296, 1843, 348, 1976]`); `6×47` (257 px, `floor_shadow`, `[30, 1768, 35, 1814]`); `22×38` (402 px, `is_bg`, `[339, 848, 360, 885]`); `31×35` (505 px, `floor_shadow`, `[64, 1951, 94, 1985]`); `35×6` (129 px, `is_bg`, `[278, 1315, 312, 1320]`); `23×28` (261 px, `floor_shadow`, `[129, 1710, 151, 1737]`); `22×4` (78 px, `is_bg`, `[121, 1313, 142, 1316]`); `21×6` (79 px, `is_bg`, `[214, 1349, 234, 1354]`); `11×18` (111 px, `is_bg`, `[96, 1432, 106, 1449]`); `15×16` (88 px, `is_bg`, `[318, 934, 332, 949]`); `14×10` (75 px, `is_bg`, `[371, 902, 384, 911]`) → **I**: **`n=0`, `0×0`**.
+  - `PWD09616`: **E** (`n=8`, max `44×38`): `44×38` (375 px, `is_bg`, `[1285, 533, 1328, 570]`); `16×42` (331 px, `is_bg`, `[1282, 701, 1297, 742]`); `40×15` (429 px, `is_bg`, `[1090, 602, 1129, 616]`); `33×23` (291 px, `is_bg`, `[1084, 683, 1116, 705]`); `16×30` (234 px, `is_bg`, `[1046, 1647, 1061, 1676]`); `19×24` (157 px, `is_bg`, `[1131, 562, 1149, 585]`); `15×22` (174 px, `is_bg`, `[1338, 549, 1352, 570]`); `15×15` (125 px, `is_bg`, `[1177, 673, 1191, 687]`) → **I**: **`n=0`, `0×0`**.
+
+---
+
+## 6. Bảng đặt vị trí + `z`/`r` và bảng LBM `B_t64` (12 ảnh)
+
+### 6.1. Đặt vị trí + cỡ cảnh + `z`/`r`
+
+| Ảnh | Nhóm | Cỡ cảnh | `face_ratio` | Nguồn | Cạnh cắt | Nhánh đặt vị trí | `scale` | Khoảng đầu `%` | `z` | `r/H` | `r` (px) |
+|---|---|---|---:|---|---|---|---:|---:|---:|---:|---:|
+| `PWD09579` | DEV-STD | `full` | `0.0762` | `no_bottom_cut` | `[]` | `p3_horizon` | `0.277292` | `24.46` | `1.0000` | `0.000000` | `0.00` |
+| `PWD09716` | DEV-STD | `full` | `0.0625` | `no_bottom_cut` | `['phải']` | `p3_horizon` | `0.291797` | `27.01` | `1.0000` | `0.000000` | `0.00` |
+| `PWD09648` | DEV-STD | `three_quarter` | `0.1523` | `face_haar_frontal` | `['dưới', 'phải']` | `cut_anchor_bottom_right` | `0.291323` | `10.00` | `1.1543` | `0.004115` | `8.43` |
+| `PWD09667` | DEV-STD | `half` | `0.2344` | `face_haar_frontal` | `['dưới', 'trái', 'phải']` | `cut_anchor_bottom_lr` | `0.292229` | `9.26` | `1.3147` | `0.008440` | `17.29` |
+| `PWD09671` | DEV-STD | `closeup` | `0.2852` | `face_haar_frontal` | `['dưới', 'trái', 'phải']` | `cut_anchor_bottom_lr` | `0.292229` | `3.01` | `1.4840` | `0.013520` | `27.69` |
+| `PWD09669` | DEV-STD | `closeup` | `0.2461` | `face_haar_frontal` | `['dưới', 'trái', 'phải']` | `cut_anchor_bottom_lr` | `0.292229` | `5.00` | `1.3537` | `0.009610` | `19.68` |
+| `PWD09600` | DEV-H | `full` | `0.0723` | `no_bottom_cut` | `[]` | `p3_horizon` | `0.286148` | `27.01` | `1.0000` | `0.000000` | `0.00` |
+| `PWD09601` | DEV-H | `three_quarter` | `0.1230` | `face_haar_frontal` | `['dưới']` | `cut_anchor_bottom` | `0.309003` | `10.00` | `1.0994` | `0.002650` | `5.43` |
+| `PWD09635` | DEV-H | `full` | `0.0996` | `face_haar_frontal` | `['dưới', 'trái', 'phải']` | `cut_anchor_bottom_lr` | `0.338016` | `10.00` | `1.0555` | `0.001480` | `3.03` |
+| `PWD09720` | HOLDOUT | `full` | `0.0625` | `no_bottom_cut` | `[]` | `p3_horizon` | `0.291797` | `27.01` | `1.0000` | `0.000000` | `0.00` |
+| `PWD09717` | HOLDOUT | `full` | `0.0625` | `no_bottom_cut` | `[]` | `p3_horizon` | `0.291560` | `27.01` | `1.0000` | `0.000000` | `0.00` |
+| `PWD09616` | HOLDOUT | `three_quarter` | `0.1260` | `face_haar_frontal` | `['dưới', 'trái', 'phải']` | `cut_anchor_bottom_lr` | `0.322802` | `10.00` | `1.1050` | `0.002800` | `5.73` |
+
+### 6.2. Worker LBM `B_t64` (1 bước, seed 42, streaming, 24/24 lượt `OK`, toàn bộ `has_nan=False`, `has_inf=False`, `is_black=False`, `pid_still_alive=False`)
+
+| Ảnh | `plain`: nạp / suy luận (s) | `plain`: đỉnh RAM / MPS (GB) | `plain`: ECC mean / max (px) | `bokeh`: nạp / suy luận (s) | `bokeh`: đỉnh RAM / MPS (GB) | `bokeh`: ECC mean / max (px) |
+|---|---:|---:|---:|---:|---:|---:|
+| `PWD09579` | `18.403 / 11.641` | `8.890 / 7.702` | `0.380 / 0.570` | `17.027 / 11.461` | `8.890 / 7.702` | `0.380 / 0.570` |
+| `PWD09716` | `18.851 / 12.781` | `8.888 / 7.426` | `0.357 / 0.492` | `17.288 / 11.640` | `9.051 / 7.866` | `0.357 / 0.492` |
+| `PWD09648` | `18.180 / 11.402` | `8.518 / 7.866` | `0.153 / 0.281` | `16.648 / 11.847` | `8.890 / 7.702` | `0.337 / 0.651` |
+| `PWD09667` | `18.659 / 11.503` | `8.886 / 7.702` | `0.542 / 0.947` | `16.658 / 11.803` | `8.334 / 7.702` | `0.600 / 1.001` |
+| `PWD09671` | `19.056 / 11.341` | `9.049 / 7.866` | `0.200 / 0.387` | `17.536 / 11.804` | `8.876 / 7.702` | `0.152 / 0.354` |
+| `PWD09669` | `19.395 / 12.205` | `8.844 / 7.866` | `0.502 / 0.924` | `18.352 / 12.012` | `9.050 / 7.866` | `0.460 / 0.873` |
+| `PWD09600` | `18.505 / 11.843` | `9.040 / 7.866` | `0.483 / 0.802` | `17.085 / 11.913` | `9.054 / 7.866` | `0.483 / 0.802` |
+| `PWD09601` | `18.792 / 11.862` | `8.879 / 7.702` | `0.396 / 0.975` | `17.092 / 11.896` | `9.054 / 7.866` | `0.616 / 1.471` |
+| `PWD09635` | `18.973 / 12.002` | `9.045 / 7.866` | `0.280 / 0.557` | `17.768 / 11.882` | `9.062 / 7.866` | `0.391 / 0.825` |
+| `PWD09720` | `18.723 / 11.478` | `8.500 / 7.866` | `0.299 / 0.422` | `16.971 / 11.873` | `8.895 / 7.702` | `0.299 / 0.422` |
+| `PWD09717` | `18.700 / 11.525` | `9.059 / 7.866` | `0.357 / 0.493` | `16.585 / 11.961` | `8.890 / 7.426` | `0.357 / 0.493` |
+| `PWD09616` | `18.995 / 11.382` | `8.498 / 7.866` | `0.187 / 0.459` | `17.398 / 11.671` | `9.056 / 7.866` | `0.323 / 0.752` |
+
+*Đỉnh RAM LBM toàn đợt: **`9.062 GB`** (`≤ 9.50 GB`, trên `PWD09635` bokeh).*
+
+---
+
+## 7. Đường dẫn đầu ra, 3 ảnh kiểm chéo mới & tồn đọng thật
+
+### 7.1. Bảng tổng hợp đầu ra
+- **Tờ cắt phóng 10 vùng phát triển (`E | H | I`):** [crops.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/crops.jpg)
+- **Tờ cắt phóng 3 ảnh kiểm chéo mới (`E | I`):** [holdout_crops.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/holdout_crops.jpg)
+- **Tờ tổng hợp 12 ảnh (4×3):** [contact.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/contact.jpg)
+- **Tóm tắt JSON:** [summary.json](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/summary.json) · [birefnet_summary.json](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/birefnet/birefnet_summary.json)
+
+| Ảnh | Nhóm | `compare.jpg` | `prompts.jpg` | `leaks.jpg` | `edge_bg.png` | `alpha_prop_hybrid_i.png` |
+|---|---|---|---|---|---|---|
+| `PWD09579` | DEV-STD | [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09579_x_12/compare.jpg) | [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09579_x_12/prompts.jpg) | [leaks.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09579_x_12/leaks.jpg) | [edge_bg.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09579_x_12/edge_bg.png) | [alpha_prop_hybrid_i.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09579_x_12/alpha_prop_hybrid_i.png) |
+| `PWD09716` | DEV-STD | [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09716_x_12/compare.jpg) | [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09716_x_12/prompts.jpg) | [leaks.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09716_x_12/leaks.jpg) | [edge_bg.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09716_x_12/edge_bg.png) | [alpha_prop_hybrid_i.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09716_x_12/alpha_prop_hybrid_i.png) |
+| `PWD09648` | DEV-STD | [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09648_x_12/compare.jpg) | [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09648_x_12/prompts.jpg) | [leaks.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09648_x_12/leaks.jpg) | [edge_bg.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09648_x_12/edge_bg.png) | [alpha_prop_hybrid_i.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09648_x_12/alpha_prop_hybrid_i.png) |
+| `PWD09667` | DEV-STD | [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09667_x_12/compare.jpg) | — *(0 đạo cụ)* | [leaks.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09667_x_12/leaks.jpg) | [edge_bg.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09667_x_12/edge_bg.png) | [alpha_prop_hybrid_i.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09667_x_12/alpha_prop_hybrid_i.png) |
+| `PWD09671` | DEV-STD | [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09671_x_12/compare.jpg) | — *(0 đạo cụ)* | [leaks.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09671_x_12/leaks.jpg) | [edge_bg.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09671_x_12/edge_bg.png) | [alpha_prop_hybrid_i.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09671_x_12/alpha_prop_hybrid_i.png) |
+| `PWD09669` | DEV-STD | [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09669_x_12/compare.jpg) | — *(0 đạo cụ)* | [leaks.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09669_x_12/leaks.jpg) | [edge_bg.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09669_x_12/edge_bg.png) | [alpha_prop_hybrid_i.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09669_x_12/alpha_prop_hybrid_i.png) |
+| `PWD09600` | DEV-H | [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09600_x_12/compare.jpg) | [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09600_x_12/prompts.jpg) | [leaks.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09600_x_12/leaks.jpg) | [edge_bg.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09600_x_12/edge_bg.png) | [alpha_prop_hybrid_i.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09600_x_12/alpha_prop_hybrid_i.png) |
+| `PWD09601` | DEV-H | [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09601_x_12/compare.jpg) | [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09601_x_12/prompts.jpg) | [leaks.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09601_x_12/leaks.jpg) | [edge_bg.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09601_x_12/edge_bg.png) | [alpha_prop_hybrid_i.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09601_x_12/alpha_prop_hybrid_i.png) |
+| `PWD09635` | DEV-H | [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09635_x_12/compare.jpg) | [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09635_x_12/prompts.jpg) | [leaks.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09635_x_12/leaks.jpg) | [edge_bg.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09635_x_12/edge_bg.png) | [alpha_prop_hybrid_i.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09635_x_12/alpha_prop_hybrid_i.png) |
+| `PWD09720` | HOLDOUT | [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09720_x_12/compare.jpg) | [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09720_x_12/prompts.jpg) | [leaks.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09720_x_12/leaks.jpg) | [edge_bg.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09720_x_12/edge_bg.png) | [alpha_prop_hybrid_i.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09720_x_12/alpha_prop_hybrid_i.png) |
+| `PWD09717` | HOLDOUT | [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09717_x_12/compare.jpg) | [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09717_x_12/prompts.jpg) | [leaks.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09717_x_12/leaks.jpg) | [edge_bg.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09717_x_12/edge_bg.png) | [alpha_prop_hybrid_i.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09717_x_12/alpha_prop_hybrid_i.png) |
+| `PWD09616` | HOLDOUT | [compare.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09616_x_12/compare.jpg) | [prompts.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09616_x_12/prompts.jpg) | [leaks.jpg](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09616_x_12/leaks.jpg) | [edge_bg.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09616_x_12/edge_bg.png) | [alpha_prop_hybrid_i.png](file:///Users/phuthanh/APP_CaNhan/AI%20Background%20Studio%20Ultimate/tools/m0_01i_out/PWD09616_x_12/alpha_prop_hybrid_i.png) |
+
+### 7.2. Tên 3 ảnh kiểm chéo mới & lý do chọn *(đã ghi khoá trong `RESULT.md` trước khi chạy BiRefNet / E / I)*
+1. **`Người đứng/PWD09720`** *(loại I1 — phông tối viền / mép phông tường biên + đạo cụ sát biên)*: phông tối viền sát biên trái ngay cạnh chân đôn gỗ, đồng thời lộ mép tường tối ở biên phải và thanh treo phông trên đỉnh.
+2. **`Người đứng/PWD09717`** *(loại I2 — toàn thân có đôn chạm sàn có khoang hở dưới đợt)*: đôn gỗ đứng chạm sàn lộ khoang hở dưới thanh ngang tầng dưới kèm bóng sàn giữa các chân; tư thế tà voan bay chạm biên phải khác `09720`/`09716`. *(Trong kho chưa dùng không còn loạt toàn thân studio có đôn chạm sàn ngoài `09717..09720`; các ảnh khác trong `Người đứng/` là ngoại cảnh đông người).*
+3. **`PWD09616`** *(loại 3 — có bình + hoa cắm, bố cục khác)*: dáng ngồi nghiêng tựa tay lên đôn chạm bên phải, cầm quạt tròn sáng, bình gốm + bó sen sát biên phải bị cắt cả hoa lẫn đôn, khác hẳn `09648`/`09601`/`09635`.
+
+### 7.3. Chi tiết thừa / hụt còn thấy (toạ độ từ `leaks` đo máy, kèm soi mắt trên ảnh cắt phóng)
+- **Từ máy đo `leaks` 2K (mọi thành phần ≥ 64 px của `I`):**
+  - **11/12 ảnh = `0×0`** (`PWD09579`, `PWD09716`, `PWD09648`, `PWD09667`, `PWD09671`, `PWD09669`, `PWD09601`, `PWD09635`, `PWD09720`, `PWD09717`, `PWD09616`).
+  - **`PWD09600`**: còn đúng 1 chấm `14×22` px (`212` px, loại `is_bg`) tại bbox 2K `[397, 683, 410, 704]` giữa khe hoa phía trên bình (giữ nguyên từ H do chốt an toàn 15% bảo vệ mảnh nhánh nhỏ `323` px: `56 > 0.15×323`).
+- **Ghi nhận trung thực khi soi mắt `crops.jpg`, `holdout_crops.jpg`, `compare.jpg`, `leaks.jpg`:**
+  - **I1 (`09601`)**: dải phông biên trái `161×962` + mảng tam giác trắng trên bàn + túi `flat_floor` `36×25` giữa cánh hoa đã biến mất hoàn toàn; cạnh gỗ bàn bên trái sắc gọn, không mất hoa/lá/đợt gỗ.
+  - **I2 (`09716`)**: cả 3 mảnh sàn xám dưới thanh ngang đợt (`76×60`, `50×28`, `32×47`) đã sạch hoàn toàn; mặt đợt gỗ trên và thanh ngang phía trước giữ nguyên vẹn; dưới đáy chân đôn vẫn có bóng tiếp xúc nền tự nhiên.
+  - **Ảnh kiểm chéo mới `09720`, `09717`**: sàn xám dưới gầm đôn (`162×85`, `163×89` ở E) được bỏ sạch, khoang hở chân đôn trong suốt (`bbox_bg = 98.10% / 98.86%`), đợt gỗ giữ nguyên, mép tường phải không bị kéo vào mask; không mất bông hoa/cành nào.
+  - **Ảnh kiểm chéo mới `09616`**: các mảng phông trắng giữa cành/hoa (`44×38`, `40×15`, `33×23` ở E) sạch hoàn toàn (`0×0`), không mất nguyên bông hoa hay cành; có vết khuyết nhỏ ở mép ngoài cánh sen trắng/hồng nhạt sát biên phải (bản thân E đã phân loại viền sáng này thành `is_bg` trước khi sang SAM).
+  - **`09600`**: ở mép sau mặt đợt gỗ có vết lẹm nhỏ vốn đã có từ mask SAM của H (không tăng thêm ở I); không mất đợt gỗ hay hoa/cành.
+
+---
+
+## 8. Kiểm định kỹ thuật & vấn đề cần Claude / người dùng quyết định
+- **`ruff`:** `.venv/bin/ruff check tools tests` → `All checks passed!` (exit 0).
+- **`unittest`:** `.venv/bin/python -m unittest discover -s tests -q` → `Ran 61 tests in 2.530s — OK` (54 test M0-01…M0-01H cũ + 7 test mới `test_m0_01i_edge_floor.py`).
+- **Bit-exact không đạo cụ vs M0-01E:** `PWD09667`, `PWD09671`, `PWD09669` đều `max_diff_alpha_final_vs_E = 0.00000000`.
+- **Tiến trình nền & kho model:** `0` PID worker AI sót (`ps`, `summary.json`, `birefnet_summary.json` đều `[]`); `/Users/phuthanh/LLMLocalAI/` chỉ đọc, không thay đổi.
+- **`git status --short --untracked-files=all`:**
 ```text
- M .ai-handoff/MASTER_PLAN.md
  M .ai-handoff/RESULT.md
- M .ai-handoff/TASK.md
  M .gitignore
- M PROGRESS.md
- M TASKS.md
-?? .ai-handoff/archive/M0-01B_RESULT.md
-?? .ai-handoff/archive/M0-01B_TASK.md
-?? .ai-handoff/archive/M0-01C_RESULT.md
-?? .ai-handoff/archive/M0-01C_TASK.md
-?? .ai-handoff/archive/M0-01D_RESULT.md
-?? .ai-handoff/archive/M0-01D_TASK.md
-?? .ai-handoff/archive/M0-01E_RESULT.md
-?? .ai-handoff/archive/M0-01E_TASK.md
-?? .ai-handoff/archive/M0-01F_RESULT.md
-?? .ai-handoff/archive/M0-01F_TASK.md
-?? .ai-handoff/archive/M0-01G_RESULT.md
-?? .ai-handoff/archive/M0-01G_TASK.md
-?? .ai-handoff/archive/M0-01_RESULT.md
-?? .ai-handoff/archive/M0-01_TASK.md
 ?? pyproject.toml
 ?? tests/__init__.py
 ?? tests/unit/__init__.py
@@ -203,17 +318,19 @@
 ?? tests/unit/test_m0_01f_sam_props.py
 ?? tests/unit/test_m0_01g_hybrid_props.py
 ?? tests/unit/test_m0_01h_hybrid_final.py
+?? tests/unit/test_m0_01i_edge_floor.py
 ?? tools/poc_birefnet_mask.py
 ?? tools/poc_common.py
 ?? tools/poc_lbm_relight.py
 ?? tools/poc_sam_props.py
 ?? uv.lock
 ```
+*(Các file `??` khác ngoài `test_m0_01i_edge_floor.py` là mã PoC từ các lượt trước chưa commit như người dùng đã thông báo; không sửa bất kỳ file tài liệu `*.md`, `pyproject.toml`, `uv.lock`, `tools/poc_birefnet_mask.py` hay thư mục `m0_01*_out/` cũ nào.)*
 
----
-
-## 8. Vấn đề cần Claude / người dùng quyết
-- **Việc ngoài TASK do người dùng yêu cầu thêm:** **Không có.**
-- **Điểm cần Claude & người dùng xem xét khi chấm `crops.jpg`, `holdout_crops.jpg`, `contact.jpg` để chốt sang `M0-02` / `M1-02`:**
-  1. **6 ảnh chuẩn + 2/3 ảnh kiểm chéo (`09600`, `09635`) đã sạch hoàn toàn:** xác nhận chốt kiến trúc mask đạo cụ `hybrid_h` cho `M1-02` và chuyển sang `M0-02`.
-  2. **Ý tưởng xử lý dải tối viền biên ảnh (`vignette`) phát hiện qua ảnh kiểm chéo `PWD09601` (ngoài phạm vi M0-01H — ghi nhận cho `M1-02`):** mảng vát `~95×270 px` ở sát biên trái `09601` xuất phát từ việc bậc 2 của trường trắng `white_field` chưa khử hết vùng tối góc/mép cuộn phông sát biên trái (`x < 25 px` ở cỡ 1024 có `sat_wb < 0.08`, `tex < 3.0`, `luma/W = 0.45..0.54`). Khi đưa vào `M1-02`, chỉ cần mở rộng hạt giống ngoài của bước 5 cho các vùng trung tính phẳng (`sat_wb < 0.08 & tex < 3.5`) dính liền biên trái/phải ảnh mà không chạm người, mảng tối góc phông kiểu `09601` sẽ tự động được tách khỏi mặt đôn mà không ảnh hưởng gỗ có vân (`tex >> 4`).
+### Vấn đề cần Claude / người dùng quyết định
+1. **Điều kiện `detail_loss` raw trên 3 ảnh sửa lỗi (`09601`, `09716`, `09579`):** Đề nghị xác nhận chấp nhận mức tăng cột `raw` trên 3 ảnh này vì toàn bộ phần tăng là chính các vùng phông biên (`16,814` px ở `09601`) và sàn dưới đôn (`924` px ở `09716`, `261` px ở `09579`) mà `E` từng nhận nhầm; cột `detail_loss` đã loại đạt `0.079%–0.219%` (rất thấp dưới trần `0.5% / 2.0%`), và 3 ảnh không có lỗi mới (`09648`, `09600`, `09635`) chỉ biến thiên raw `≤ +0.21` điểm (`≤ 0.3`).
+2. **Định nghĩa `leaks` chính vs `raw_pixel_formula`:** Đề nghị Claude duyệt định nghĩa `leaks` chính (chỉ tính phông/sàn thông liên thông ra ngoài) vì công thức nguyên văn không lọc liên thông báo giả toàn bộ mặt đợt gỗ tối và thân bình gốm tối là `is_shadow` đồng thời bỏ sót 3 mảnh sàn `09716`. Cả hai đều được lưu trong `metrics.json`.
+3. **Bước chốt cuối:** Claude chạy lại kiểm tra ≥ 1 ảnh + kiểm `leaks.jpg` (`09601`, `09716`, 3 ảnh kiểm chéo), sau đó người dùng chấm mắt `crops.jpg`, `holdout_crops.jpg`, `contact.jpg` để chốt M0-01I và chuyển sang M0-02.
+4. **Ý tưởng ngoài phạm vi để mang sang `M1-02` (chưa làm ở task này):**
+   - **Thay `HYBRID_H_FLOOR_MIN_Y_RATIO = 0.65` bằng quy tắc tổng quát:** Dữ liệu `sy1/wh` đo được trên toàn bộ 12 ảnh cho thấy sự tách lớp rõ giữa vật trên cao (`0.3291–0.5605`), vật chạm sàn không bị cắt đáy (`0.8516–0.9844`, cách đáy người ≤ 15% chiều cao người và có vòng dò sàn `floor_probe_ratio ≥ 0.30`), và vật bị cắt biên dưới (`0.9990`). Ở `M1-02`, có thể thay ngưỡng tuyệt đối `0.65` theo khung bằng vị trí tương đối so với `y_foot_person` (chân người) kết hợp bản đồ độ sâu/pháp tuyến mặt sàn từ MoGe-2 (bề mặt có pháp tuyến hướng lên + gần mặt phẳng chân người), độc lập với bố cục khung hình.
+   - **Bảo vệ cánh hoa trắng/hồng nhạt sát biên (như mép nhỏ ở `09616`):** Ở `M1-02`, cân nhắc dùng thêm xác suất mềm từ SAM 2.1 hoặc ViTMatte ở vùng có gradient màu hồng/trắng gần hoa thay vì cắt cứng theo `is_bg` của `E`.
